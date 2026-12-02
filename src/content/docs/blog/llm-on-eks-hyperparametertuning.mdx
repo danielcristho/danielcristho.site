@@ -19,48 +19,45 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1783671470/llm-eks_n0hg9f.png
 ---
 
-Hi there! 👋🏽 A quick recap before we start. In the [Kubeflow pipeline post](/blog/llm-on-eks-pipeline-kubeflow/), we fine-tuned `Qwen2.5-1.5B-Instruct` with LoRA, quantized the model with AWQ, and pushed the result to S3. In the [previous post](/blog/llm-on-eks-gitops/), vLLM started serving that model from S3 as `qwen-lora`, and switching to a new model became a Git commit that Argo CD rolls out with no downtime. Let's call the model that serves now model A.
+Hi there! 👋🏽 A quick recap before we start. In the [Kubeflow pipeline post](/blog/llm-on-eks-pipeline-kubeflow/), we fine-tuned `Qwen2.5-1.5B-Instruct` with LoRA, quantized the model with AWQ, and pushed the result to S3. In the [previous post](/blog/llm-on-eks-gitops/), vLLM started serving that model from S3, and switching to a new model became a Git commit that Argo CD rolls out. We call this model **model A**.
 
-But the LoRA settings behind model A were a guess. So in this post, we will measure those settings. The pipeline searches for better settings with Ray Tune, scores the new model on a test set, and when the new model is better than the base model, we roll the new model out (model B). The full architecture is in the [previous post](/blog/llm-on-eks-gitops/#architecture).
+But the LoRA settings of model A (`r=16`, `alpha=32`, `lr=5e-5`) were not measured. They were common defaults. The training used all 200 examples with no held-out set, so the only signal was the training loss. A lower training loss shows the model is learning. It does not show the settings are good. Also, `5e-5` is low for LoRA. Many setups use `1e-4` to `2e-4`.
+
+In this post, we measure the settings. Ray Tune tries several LoRA configs in the pipeline, a test set scores the result, and the new model (**model B**) rolls out with a Git commit.
 
 ## TL;DR
 
-- We dropped the event chatbot as the fine-tuning task. A knowledge base in the prompt answers event questions, and retrieval helped more than weights could. The pipeline now trains Text-to-SQL on `b-mc2/sql-create-context`.
-- A `tune_hyperparams` step runs Ray Tune inside one GPU pod. The step searches LoRA `r`, `lora_alpha` and `learning_rate`, and the old settings run as one of the trials.
-- ASHA stops weak trials after one epoch. In our run, ASHA stopped 1 of 6 trials.
-- The best config (`r=16`, `alpha=16`, `lr=3.06e-4`) has eval loss 0.0624. The old settings have 0.0759 and rank 5 of 6. Learning rate made the difference, not rank.
-- On 200 test questions (exact match): base Qwen 48.0%, LoRA with the old settings 64.5%, LoRA with the tuned settings 70.0%.
-- Through vLLM with AWQ: model A 39.5%, model B 63.5%. AWQ and the switch to vLLM cost about 6.5 points.
-- The switch to model B took 25 minutes. `git revert` brought model A back, and the score went back to 39.5%.
+- Ray Tune runs inside one GPU pod of the pipeline and searches LoRA `r`, `lora_alpha` and `learning_rate`. The old settings run as one of the trials and rank 5 of 6.
+- On 200 Text-to-SQL test questions: base model 48.0%, old settings 64.5%, tuned settings 70.0% ([test set table](#scores-on-the-test-set)). Learning rate made the difference, not rank.
+- After AWQ and vLLM, the tuned model scores 63.5% ([served model table](#scoring-the-served-model)). The switch took 25 minutes, and `git revert` brought model A back.
 
-## Why Tune at All?
+## Why Text-to-SQL?
 
-In the pipeline post, I picked the LoRA settings (`r=16`, `alpha=32`, `lr=5e-5`) because those are common defaults, not because I measured them. The pipeline trained on all 200 examples with no held-out set. The one signal we had was training loss, and the loss was going down when the epoch ended. That tells us the model was learning. It does not tell us the settings were good. Also, `5e-5` is on the low side for LoRA. Most setups use something between `1e-4` and `2e-4`.
+The task in this post is **Text-to-SQL**. The model gets a `CREATE TABLE` and a question, and returns one SQL query. A base model can write SQL, but not in the exact format of a dataset. That format is a behavior, and LoRA is good at teaching behavior. Each question also has one expected answer, so a script can check the result.
 
-So the problem is not that the first model is bad. We did not measure the first model. In this post, we hold out data, try several LoRA configs under the same conditions, and keep the config with the lowest eval loss. The old defaults run as one of the trials, so we can see where that guess ranks.
+## What LoRA Does
 
-## Why Not the Event Chatbot?
+LoRA (Low-Rank Adaptation) is a way to fine-tune a large model without training all of its weights [[1]](#references). The original weights stay frozen. For some weight matrices, LoRA adds two small matrices, `A` and `B`, and only these two are trained. The update to a weight `W` is:
 
-The chatbot from the previous post was an assistant for AWS Community Day Jakarta 2026. The chatbot read a small knowledge base about the agenda, rooms and speakers from its prompt. Before we tuned anything for that chatbot, we measured model A with `just eval` on 15 questions:
+```
+W' = W + (alpha / r) * B * A
+```
 
-| Setup                                                           | Score |
-| --------------------------------------------------------------- | ----- |
-| Model A, whole knowledge base in the prompt                     | 6/15  |
-| Model A, keyword retrieval (the prompt gets the matching lines) | 11/15 |
+- **`r` (rank)** is the inner size of `A` and `B`. A small `r` means fewer trainable weights. The LoRA paper shows that a small `r` works well for many tasks [[1]](#references).
+- **`lora_alpha`** scales the update. With `r=16` and `alpha=32`, the update is multiplied by 2.
+- **`learning_rate`** is how big each training step is. LoRA is not special here, but the right value depends on `r` and `alpha`.
 
-Questions about one line worked: where and when the event is, or which room a talk is in. Questions where the model has to scan many lines failed, like "who speaks from AWS?". Sending fewer, better lines gained 5 questions. No LoRA setting is likely to gain that much, because the answers are facts, and facts go in the prompt, not in the weights. An agenda trained into the weights also goes stale once the schedule changes.
-
-So for this post, we picked a task where fine-tuning has a job: **Text-to-SQL**. The model gets a `CREATE TABLE` and a question, and replies with one SQL query. A base model can write SQL, but not in the exact form a dataset expects. That form is a behavior, and behavior is what LoRA teaches. The task also has a fixed answer per question, so we can score the model with code.
+Only `A` and `B` are trained, so the trainable weights are a small part of the model, and the training fits on one T4 GPU. These three settings are what Ray Tune searches in this post. We use the [PEFT](https://huggingface.co/docs/peft) library from Hugging Face for LoRA [[2]](#references).
 
 ## What We Want to Find Out
 
-Three questions, in order:
+There are three questions:
 
-1. **Does fine-tuning help at all?** LoRA with the old settings has to beat the base model on the test set.
-2. **Does tuning help on top of that?** The best config from Ray Tune has to beat the old settings, on the same test set.
-3. **Does the gain survive serving?** The model that vLLM serves is the AWQ version, so we score the served model again after the rollout.
+1. **Does fine-tuning help?** LoRA with the old settings has to beat the base model on the test set.
+2. **Does tuning help more?** The best config from Ray Tune has to beat the old settings, on the same test set.
+3. **Does the gain stay after serving?** vLLM serves the AWQ version of the model, so we score the served model again after the rollout.
 
-The first two questions need two pipeline runs with the same data, the same test set and the same number of epochs. The one difference is the number of trials:
+Questions 1 and 2 need two pipeline runs with the same data, the same test set and the same number of epochs. Only the number of trials is different:
 
 ![Two runs: the old settings as one trial, and six trials with the old settings as one of them.](https://res.cloudinary.com/diunivf9n/image/upload/v1794756963/llm-eks-sql-two-runs.webp)
 
@@ -69,7 +66,7 @@ The first two questions need two pipeline runs with the same data, the same test
 - **`sql-baseline`** (`num_trials=1`): Ray Tune runs the old settings alone, and the pipeline fine-tunes with the old settings. The score answers question 1.
 - **`sql-tuned`** (`num_trials=6`): Ray Tune runs the old settings plus 5 configs from the search space, and ASHA can stop weak trials early. The pipeline fine-tunes with the best config. Comparing this score with `sql-baseline` answers question 2.
 
-Both runs upload to S3 when the model beats the base model. Then we roll out the model from `sql-tuned` with a Git commit and score the served model for question 3. If the served model looks worse, `git revert` brings model A back.
+Both runs upload to S3 when the model beats the base model. After that, we roll out the model from `sql-tuned` with a Git commit and score the served model for question 3. If the served model is worse, `git revert` brings model A back.
 
 ## The Text-to-SQL Task
 
@@ -88,10 +85,10 @@ def to_messages(row):
 
 The same system prompt is in the chat app ([`src/prompt.py`](https://github.com/danielcristho/eks-cdk-llm/blob/main/hypertuning_llm/src/prompt.py)) and the eval script, so training, scoring and serving see the same input.
 
-Two more changes in the training code:
+The training code has two more changes:
 
 - **Qwen's chat template.** The old dataset, `mlabonne/guanaco-llama2-1k`, used the Llama-2 `[INST]` format. Now `tokenizer.apply_chat_template` builds the prompt.
-- **Loss masking.** The old code set `labels = input_ids`, so the loss also covered the prompt. Now the prompt tokens get the label `-100`, and the loss counts the SQL answer and nothing else:
+- **Loss masking.** The old code set `labels = input_ids`, so the loss also covered the prompt. Now the prompt tokens get the label `-100`, so the loss only counts the SQL answer:
 
 ```python
 ids, labels = (p + a)[:max_len], ([-100] * len(p) + a)[:max_len]
@@ -107,7 +104,7 @@ def normalize(sql):
     return re.sub(r"\s+", " ", sql).strip().rstrip(";").strip().lower().replace('"', "'")
 ````
 
-Exact match is strict. `SELECT MIN(game) AS min_game ...` gives the same result as `SELECT MIN(game) ...`, but it counts as a miss. So the score measures two things at once: correct SQL, and SQL written in the style of the dataset. Execution accuracy (run both queries on a database and compare the rows) is fairer, but it needs a database per question. For comparing models on the same test set, exact match is enough.
+Exact match is strict. `SELECT MIN(game) AS min_game ...` returns the same rows as `SELECT MIN(game) ...`, but counts as a miss. So the score checks two things: correct SQL, and SQL in the dataset style. Execution accuracy (run both queries and compare the rows) is more fair, but needs a database for each question. To compare models on the same test set, exact match is enough.
 
 ## What Changed in the Pipeline
 
@@ -115,17 +112,15 @@ The pipeline now runs five steps: prepare the dataset, search LoRA configs with 
 
 ![The pipeline design. In the runs below, the gate compares the fine-tuned model with the base model on the test set.](https://res.cloudinary.com/diunivf9n/image/upload/v1794235113/llm-eks-kfp-pipeline.webp)
 
-> Click the image to zoom in.
-
 ### Ray Tune in One Pod
 
-We already have a RayCluster in the cluster, but that RayCluster is busy serving vLLM. Its GPU workers hold the model, and taking one worker away for training means one replica less for users. So `tune_hyperparams` starts its own Ray inside the pipeline pod, on the one T4 that the pod gets:
+The cluster already has a RayCluster, but the RayCluster serves vLLM. Its GPU workers hold the model, and one worker for training means one replica less for users. So `tune_hyperparams` starts its own Ray inside the pipeline pod, on the pod's one T4 GPU, and runs Ray Tune [[4]](#references) there:
 
 ```python
 ray.init(num_gpus=1 if use_gpu else 0, include_dashboard=False)
 ```
 
-When the step ends, Ray goes away with the pod. There is no second RayCluster to run or pay for.
+When the step ends, Ray stops with the pod. No second RayCluster to run or pay for.
 
 The search space covers three settings:
 
@@ -137,9 +132,9 @@ param_space={
 },
 ```
 
-Each trial trains LoRA on 80% of the 1,000 training rows and evaluates on the other 20% at the end of every epoch. The trial reports `eval_loss` to Ray Tune after each epoch, and ASHA works with that number. ASHA (`grace_period=1`, `reduction_factor=2`) compares trials after the first epoch and stops the weak ones, so weak trials do not use GPU time on epochs 2 and 3. A config that stays in the top half runs up to `max_t`, 3 epochs.
+Each trial trains LoRA on 80% of the 1,000 training rows and evaluates on the other 20% after every epoch. Then the trial reports `eval_loss` to Ray Tune. ASHA [[3]](#references) (`grace_period=1`, `reduction_factor=2`) uses that number to compare trials after the first epoch and stop the weak ones, so weak trials do not use the GPU for epochs 2 and 3. A config in the top half runs up to `max_t`, 3 epochs.
 
-Two settings are there because of the single T4:
+Two settings are for the single T4:
 
 - `max_concurrent_trials=1`: one GPU, one trial at a time.
 - `reuse_actors=False`: every trial gets a fresh worker process, so the GPU memory of the last trial is freed when the trial ends.
@@ -152,11 +147,11 @@ The old settings (`r=16`, `alpha=32`, `lr=5e-5`) go in as the first trial:
 search_alg=BasicVariantGenerator(points_to_evaluate=[baseline]),
 ```
 
-So the baseline runs under the same conditions as the other trials, and the `trials_report` table marks the baseline row. With `num_trials=1`, the pipeline runs the baseline alone, which gives us the old settings as a full run to compare against.
+So the baseline runs with the same conditions as the other trials, and the `trials_report` table marks the baseline row. With `num_trials=1`, the pipeline runs only the baseline. That run is `sql-baseline`.
 
 ### The Gate: Beat the Base Model
 
-Eval loss ranks the trials, but eval loss is not the score we care about. The decision to ship uses the test set. `evaluate_sql` returns `beats_base`, and the AWQ and upload steps run only when the flag is true:
+Eval loss ranks the trials, but the decision to ship uses the test set. `evaluate_sql` returns `beats_base`, and the AWQ and upload steps run only when the flag is true:
 
 ```python
 with dsl.If(scores.outputs["beats_base"] == True):
@@ -168,24 +163,9 @@ with dsl.If(scores.outputs["beats_base"] == True):
 
 If the fine-tuned model does not beat the base model, the pipeline skips AWQ and S3, and model A keeps serving.
 
-## Deploy
+## Deploying the Stack
 
-The stack is the same as in the previous post. If the cluster from the previous post still runs, skip this part.
-
-:::caution[G-Instance Quota]
-Check the "Running On-Demand G and VT instances" quota in Service Quotas before deploying. New accounts start at 0 vCPUs. This stack can run up to 4 `g4dn.xlarge` at once (the Karpenter NodePool limit): the serving replicas, the new cluster during a rollout, and the pipeline's GPU steps. That is 16 vCPUs.
-
-The request I sent looked like this:
-
-```
-Service:         EC2 Instances
-Region:          US East (Northern Virginia)
-Instance type:   All G and VT instances
-Limit name:      Instance Limit
-New limit value: 16
-```
-
-:::
+The stack is the same as in the previous post. If the cluster from that post is still running, skip this part. If not, see [Deploy in the previous post](/blog/llm-on-eks-gitops/#deploy) for the G-instance quota (16 vCPUs) and what each `just` recipe runs.
 
 ```bash
 $ cd hypertuning_llm
@@ -193,11 +173,6 @@ $ cp .env.example .env    # account, region, admin user, bucket, GITOPS_REPO_URL
 $ just deploy
 $ just kubeconfig
 ```
-
-The `just` recipes are short wrappers around the real commands, so here is what each one runs:
-
-- `just deploy` checks the folder first with `git diff --quiet HEAD -- .` and `git ls-files --others`, and stops when something is not committed. Argo CD deploys the vLLM chart from Git, so a deploy from uncommitted code would leave the cluster and the repo out of step. Then it runs `cdk deploy --all`, which deploys the stacks in the order `app.py` sets.
-- `just kubeconfig` runs `aws eks update-kubeconfig --name $CLUSTER_NAME --region $AWS_DEFAULT_REGION`. It writes the cluster endpoint and an auth entry to `~/.kube/config`, so `kubectl` talks to the new cluster.
 
 ## Running the Pipeline
 
@@ -208,24 +183,22 @@ $ just compile
 # runs: python hypertuning_llm/kubeflow/pipelines/finetune_pipeline.py
 ```
 
-The file ends with `compiler.Compiler().compile(finetune_pipeline, ...)`. The KFP compiler turns the Python components into a pipeline spec, `finetune_pipeline.yaml`, next to the `.py` file. That YAML is what KFP runs: each component's code and its `pip` packages are inside it.
+The compiler writes `finetune_pipeline.yaml` next to the `.py` file. That YAML holds each step's code and `pip` packages, and is what KFP runs.
 
-Then open the KFP UI. There is no public load balancer for the UI, so we port-forward:
+Then open the KFP UI with a port-forward, because the UI has no public load balancer:
 
 ```bash
 $ just kfp-ui
 # runs: kubectl port-forward -n kubeflow svc/ml-pipeline-ui 8080:80
 ```
 
-`kubectl port-forward` opens a tunnel from `localhost:8080` on the laptop to port 80 of the `ml-pipeline-ui` Service in the cluster, through the Kubernetes API. The tunnel lives as long as the command runs.
-
 Upload `finetune_pipeline.yaml`. KFP draws the graph from the spec before anything runs:
 
 ![The pipeline graph in the KFP UI.](https://res.cloudinary.com/diunivf9n/image/upload/v1794755333/llm-eks-sql-kfp-graph.webp)
 
-Every box with a list icon is a step, and every folder is an artifact one step hands to the next. `prepare-dataset` writes the training set (`dataset_out`) and the held-out test set (`test_out`). `evaluate-sql` takes `test_out` and the fine-tuned `model_out`, and `condition-1` holds the AWQ and S3 upload. It runs when the fine-tune beats the base model, and is skipped when it does not.
+Boxes with a list icon are steps, and folders are artifacts passed between steps. `condition-1` holds the AWQ and S3 upload, and runs only when the fine-tune beats the base model.
 
-Hit **Create run**, pick an experiment, and set `bucket_name`. The other parameters have defaults:
+Click **Create run**, pick an experiment, and set `bucket_name`. The other parameters have default values:
 
 ![The Create run form with the run parameters.](https://res.cloudinary.com/diunivf9n/image/upload/v1794755335/llm-eks-sql-run-params.webp)
 
@@ -242,11 +215,11 @@ We started the two runs from [What We Want to Find Out](#what-we-want-to-find-ou
 
 ![Both runs done: sql-baseline in 42 minutes, sql-tuned in 1 hour 9 minutes.](https://res.cloudinary.com/diunivf9n/image/upload/v1794755337/llm-eks-sql-runs-done.webp)
 
-One thing to watch in the form: our first `sql-tuned` run started with `num_trials=1`, because we cloned the form from `sql-baseline`. We terminated that run and started a new one with 6 trials.
+NB: Check `num_trials` before you start the run. Our first `sql-tuned` run started with `num_trials=1`, because we cloned the form from `sql-baseline`. We stopped that run and started a new one with 6 trials.
 
-## Results
+## Results of the Two Runs
 
-### The Trials
+### Trials in `sql-tuned`
 
 The `trials_report` of `sql-tuned`, sorted by eval loss. Learning rates are in scientific notation, the same as in the code: `3.06e-4` is 3.06 × 10⁻⁴, or 0.000306, and `5e-5` is 0.00005.
 
@@ -261,12 +234,21 @@ The `trials_report` of `sql-tuned`, sorted by eval loss. Learning rates are in s
 
 - The tune step took about 40 minutes for 6 trials. One full trial takes about 7 minutes.
 - ASHA stopped one trial after epoch 1. The other 5 ran all 3 epochs, because with 6 trials and `reduction_factor=2`, half of the trials pass each rung.
-- The top two rows have a higher learning rate, and the ranks go down with the learning rate. Rank 16 with `lr=3.06e-4` has a lower loss than rank 32 with `lr=2.39e-4`. For this task, learning rate matters more than rank.
+- The top two rows have the highest learning rates, and the loss goes up as the learning rate goes down. `r=16` with `lr=3.06e-4` has a lower loss than `r=32` with `lr=2.39e-4`. For this task, learning rate matters more than rank.
 - The baseline ranks 5 of 6. The baseline eval loss in `sql-baseline` was 0.0762, close to the 0.0759 here, so the number is stable between runs.
 
-### The Test Set
+{
+// MEME 1 (placeholder, not rendered)
+// Theme: "the guess and the measurement".
+// Idea: two panels. Top: "picking common LoRA defaults" with a confident face.
+// Bottom: "the trials table" showing the baseline at rank 5 of 6.
+// Template ideas: Drake (reject/approve), or "Trying to be serious" face.
+// Alt text: "Common defaults, ranked 5 of 6."
+}
 
-`evaluate_sql` scores the fine-tuned model in fp16 with greedy decoding:
+### Scores on the Test Set
+
+`evaluate_sql` scores each model in fp16 with greedy decoding:
 
 | Model                                              | Exact match |
 | -------------------------------------------------- | ----------- |
@@ -274,16 +256,16 @@ The `trials_report` of `sql-tuned`, sorted by eval loss. Learning rates are in s
 | LoRA, old settings (`r=16`, `alpha=32`, `lr=5e-5`) | 64.5%       |
 | LoRA, tuned (`r=16`, `alpha=16`, `lr=3.06e-4`)     | 70.0%       |
 
-Fine-tuning added 16.5 points, and tuning added 5.5 more. Both runs beat the base model, so both runs uploaded a model to S3.
+In the table above, fine-tuning adds 16.5 points (48.0% to 64.5%), and tuning adds 5.5 more (64.5% to 70.0%). Both runs beat the base model, so both runs uploaded a model to S3.
 
-Most of the gain is style. The normalization forgives fences and quotes, but not aliases or guessed values, and the base model adds both. After LoRA, the model writes one line in the dataset style:
+Most of the gain is style. The normalization forgives fences and quotes, but not aliases or guessed values, and the base model adds both:
 
 | Question                                                   | Base                                                  | Tuned                                                     |
 | ---------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------- |
 | Who did the Texans play on Week 4?                         | `... WHERE week = 'Week 4'`                           | `... WHERE week = 4`                                      |
 | Player who is Sco, moving to Greenock Morton in the summer | `... nat = 'Sco' AND transfer_window LIKE '%summer%'` | `... nat = "scotland" AND transfer_window = "summer" ...` |
 
-The expected answers are `week = "4"` and `nat = "sco"`, so all four answers are misses. The tuned model is closer, and also more sure of itself: it turned "Sco" into "scotland".
+The expected answers are `week = "4"` and `nat = "sco"`, so all four answers are misses. The tuned answers are closer, but the tuned model also changed "Sco" to "scotland".
 
 ## Rolling Out Model B
 
@@ -296,18 +278,15 @@ $ git commit -m "feat: serve the tuned text-to-sql model"
 $ git push
 ```
 
-The switch on the `survive_llm` cluster:
+The switch took about 25 minutes from push to traffic on model B. Argo CD synced in 30 seconds. Most of the time, the new Ray head was `Pending` and waiting for 1.5 CPU, the same problem as in the [previous post](/blog/llm-on-eks-gitops/#a-switch-needs-room-for-two-clusters). We scaled the system node group from 3 to 4 by hand. Without that wait, the switch takes about 12 minutes.
 
-| Stage                                        | Time (UTC+7)   | Since push |
-| -------------------------------------------- | -------------- | ---------- |
-| Push                                         | 20:07:51       |            |
-| Argo CD synced                               | 20:08:21       | 30s        |
-| New Ray head `Pending` (not enough CPU)      | 20:08 to 20:21 |            |
-| System node group scaled from 3 to 4 by hand | 20:16:48       |            |
-| New GPU workers running                      | 20:29:21       | ~21.5 min  |
-| RayService healthy, traffic on model B       | 20:32:55       | ~25 min    |
-
-The same problem as in the previous post: the second Ray head needs 1.5 CPU, and three `t3.large` system nodes did not have it. Without that wait, the switch takes about 12 minutes. At the peak, the cluster ran 8 nodes: 4 `t3.large` and 4 `g4dn.xlarge`.
+{
+// MEME 2 (placeholder, not rendered)
+// Theme: waiting for the cluster.
+// Idea: "me after git push" sitting and waiting, caption "Ray head: Pending, needs 1.5 CPU".
+// Template ideas: Skeleton waiting on a bench, or "Patiently waiting" cat.
+// Alt text: "Waiting for the new Ray head to get 1.5 CPU."
+}
 
 ### Scoring the Served Model
 
@@ -321,23 +300,21 @@ $ just eval-sql
 # runs: python tests/eval_sql.py
 ```
 
-`tests/eval_sql.py` loads the same dataset with the same seed as `prepare_dataset`, so it gets the same 200 test rows. It sends each one to `localhost:8000/v1/chat/completions` with `temperature: 0` and uses the same normalization.
+`tests/eval_sql.py` uses the same seed as `prepare_dataset`, so the script gets the same 200 test rows, and sends each row to vLLM with `temperature: 0`.
 
 | Served model          | Exact match |
 | --------------------- | ----------- |
 | Model A (guanaco)     | 39.5%       |
 | Model B (Text-to-SQL) | 63.5%       |
 
-Two things in this table:
+- **Model A scores below the base model** (39.5% in this table, 48.0% in the [test set table](#scores-on-the-test-set)). The guanaco fine-tune made Qwen weaker at SQL. A fine-tune for one task can reduce skill in another task.
+- **Model B scores 63.5%, not 70.0%.** AWQ [[5]](#references) and generation in vLLM take about 6.5 points. For example, the AWQ model wrote `SUM(points) AS Total` where the fp16 model wrote `SUM(points)`.
 
-- **Model A scores below the base model** (39.5% against 48.0%). The guanaco fine-tune made the model worse at SQL. A fine-tune for one task can cost skill in another.
-- **Model B scores 63.5%, not 70.0%.** The served model is the AWQ version, and vLLM generates the text, not `transformers`. Together, the two cost about 6.5 points. One example: the AWQ model wrote `SUM(points) AS Total`, and the fp16 model wrote `SUM(points)`.
-
-In the chat app, the difference shows on the first question. Model A answers with a fenced, multi-line query and an alias:
+In the chat app, you can see the difference on the first question. Model A answers with a fenced, multi-line query and an alias:
 
 ![Model A: a fenced SQL block with an alias.](https://res.cloudinary.com/diunivf9n/image/upload/v1794755339/llm-eks-sql-chat-model-a.webp)
 
-Model B answers with one line in the dataset style. Model B is not perfect: the join query groups by city but does not select the city, and a question with no table still gets a SQL answer:
+Model B answers with one line in the dataset style, but still has mistakes: the join query groups by city but does not select the city, and a question with no table still gets a SQL answer:
 
 ![Model B: one line per answer, and SQL even for "What is the capital of Panama?".](https://res.cloudinary.com/diunivf9n/image/upload/v1794755342/llm-eks-sql-chat-model-b.webp)
 
@@ -350,29 +327,36 @@ $ git revert ea62252
 $ git push
 ```
 
-Argo CD synced in 8 seconds, and KubeRay built a cluster with model A next to model B. After the RayService was healthy, `just eval-sql` scored 79/200 (39.5%) again, the same as before the switch:
+Argo CD synced in 8 seconds. Once the RayService was healthy, `just eval-sql` scored 79/200 (39.5%), the same as before the switch:
 
 ![After the revert, the served model scores 39.5% again.](https://res.cloudinary.com/diunivf9n/image/upload/v1794755345/llm-eks-sql-eval-rollback.webp)
 
-The revert took 18 minutes. The new GPU workers waited about 6 minutes, because Karpenter hit `VcpuLimitExceeded`: a GPU node from the old cluster was still terminating and still counted toward the 16 vCPU quota. Two switches close together need more than 16 vCPUs, or a few minutes between switches.
+The revert took 18 minutes. About 6 minutes were Karpenter waiting on `VcpuLimitExceeded`: a GPU node from the old cluster was still terminating and still counted toward the 16 vCPU quota. Leave a few minutes between switches, or ask for more quota.
 
-## Problems We Found
+## Known Issues
 
-- **The run ID did not resolve inside `dsl.If`.** `quantize_and_upload` wrote model B to the literal prefix `pipeline-output/{{$.pipeline_job_uuid}}/`. We copied the files to `pipeline-output/<run-id>/` by hand before the rollout. The fix goes in the pipeline code.
+- **The run ID did not resolve inside `dsl.If`.** `quantize_and_upload` wrote model B to the literal prefix `pipeline-output/{{$.pipeline_job_uuid}}/`. Before the rollout, we copied the files to `pipeline-output/<run-id>/` by hand. The fix will go in the pipeline code.
 - **The KFP UI cannot show the Markdown reports.** The `trials_report` and `eval_report` artifacts show "Error in retrieving Markdown visualization information". The `ml-pipeline-ui` service account has no IAM role (IRSA) for the artifact bucket, so S3 returns Access Denied. Until the fix, the tables are in the step logs.
-- **CPU and vCPU limits during a switch.** Covered above: a fourth system node for the second Ray head, and enough GPU quota for two clusters plus nodes that are still terminating.
 
-## Conclusion
+## Conclusion and Next Steps
 
-Ray Tune fits into the pipeline as one more step, without touching the RayCluster that serves users. Ray Tune runs in the training pod, ASHA stops the weak trials, and the old settings run as one of the trials. For Text-to-SQL, the old settings ranked 5 of 6, and a higher learning rate made the difference.
+Ray Tune runs in the pipeline as one more step, and the RayCluster that serves users is not touched. The old settings ranked 5 of 6, and a higher learning rate gave the best config ([trials table](#trials-in-sql-tuned)).
 
-The bigger lesson is to measure before and after each step. The event chatbot needed better context, not new weights. For Text-to-SQL, fine-tuning added 16.5 points, tuning added 5.5, and AWQ took back 6.5 once the model was served. Each of those numbers came from the same 200 questions, so we could compare them.
+The main lesson: measure before and after each step. Because every score came from the same 200 questions, we could see the gain from tuning and the points lost after AWQ.
 
-What's next:
+Next steps:
 
 1. Fix the run ID in `quantize_and_upload` and the IRSA role for the KFP UI.
 2. Score with execution accuracy, so a different alias or condition order no longer counts as a miss.
-3. Find where the 6.5 points go: AWQ settings, or a comparison with the fp16 model in vLLM.
+3. Find the cause of the 6.5-point drop: AWQ settings, or vLLM itself (test the fp16 model in vLLM).
+
+## References
+
+1. Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. (2022). [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685). ICLR 2022.
+2. Hugging Face. [PEFT: Parameter-Efficient Fine-Tuning](https://huggingface.co/docs/peft). Documentation.
+3. Li, L., Jamieson, K., Rostamizadeh, A., Gonina, E., Ben-tzur, J., Hardt, M., Recht, B., and Talwalkar, A. (2020). [A System for Massively Parallel Hyperparameter Tuning](https://arxiv.org/abs/1810.05934). MLSys 2020.
+4. Liaw, R., Liang, E., Nishihara, R., Moritz, P., Gonzalez, J. E., and Stoica, I. (2018). [Tune: A Research Platform for Distributed Model Selection and Training](https://arxiv.org/abs/1807.05118). arXiv:1807.05118.
+5. Lin, J., Tang, J., Tang, H., Yang, S., Chen, W.-M., Wang, W.-C., Xiao, G., Dang, X., Gan, C., and Han, S. (2024). [AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978). MLSys 2024.
 
 :::tip[Source Code]
 Wanna see the full code? See the repo here: [danielcristho/eks-cdk-llm](https://github.com/danielcristho/eks-cdk-llm)
