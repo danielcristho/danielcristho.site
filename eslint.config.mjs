@@ -11,6 +11,7 @@ export default [
       ".astro/",
       ".vercel/",
       "node_modules/",
+      "buyakhala/",
       "src/env.d.ts",
       "src/pages/test-analytics.astro",
     ],
