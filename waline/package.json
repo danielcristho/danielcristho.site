@@ -1,8 +1,0 @@
-{
-  "name": "danielcristho.site/waline",
-  "private": true,
-  "engines": { "node": "26.x" },
-  "dependencies": {
-    "@waline/vercel": "1.43.9"
-  }
-}

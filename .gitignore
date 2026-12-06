@@ -34,3 +34,6 @@ refs/
 .vercel
 
 /buyakhala/
+
+# Waline comment server: local only, deployed by hand with `npx vercel --prod` from waline/
+/waline/

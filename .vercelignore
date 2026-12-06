@@ -4,7 +4,7 @@
 /buyakhala/
 /.env
 /.env.*
-/waline/.env
+/waline/
 /node_modules/
 /dist/
 /.astro/

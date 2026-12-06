@@ -91,7 +91,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 │   │   └── umami-auth.ts       # Umami API authentication
 │   ├── content.config.ts   # Content collections and frontmatter schema
 │   └── routeData.ts        # Per route CSS and TIL pagination
-├── waline/                 # Waline comment server (its own Vercel project)
+├── waline/                 # Waline comment server, local only (not in git)
 ├── astro.config.mjs        # Astro configuration
 ├── pnpm-workspace.yaml     # Holds patchedDependencies
 └── package.json
@@ -155,7 +155,7 @@ DATABASE_URL="postgresql://postgres.xxx:password@aws-1-region.pooler.supabase.co
 
 ### Comments setup (Waline)
 
-The comment server lives in `waline/` and is deployed as a separate Vercel project. It stores comments in Neon.
+The comment server lives in `waline/`, a local folder that is not in git (`.gitignore`). It is its own Vercel project, deployed by hand with the Vercel CLI, and stores comments in Neon. The folder holds a `package.json` with `@waline/vercel`, an `index.cjs` that exports `require("@waline/vercel")()`, and a `vercel.json`.
 
 1. Create a Neon database and run the Waline schema ([waline.pgsql](https://github.com/walinejs/waline/blob/main/assets/waline.pgsql)) in it.
 2. Deploy the server:
@@ -182,7 +182,7 @@ The comment server lives in `waline/` and is deployed as a separate Vercel proje
 4. Open `https://<your-waline>.vercel.app/ui/register`. The first account becomes the admin. Approve comments at `/ui`.
 5. Put the server URL and Turnstile site key in `src/components/Waline.astro`.
 
-Keep `waline/.env` out of git. It is already in `.gitignore`.
+The whole `waline/` folder is in `.gitignore`, so `waline/.env` never reaches git. Keep the Waline Vercel project disconnected from Git, or every push to `main` deploys the blog into it.
 
 Add your blog domain and the Waline domain to the Turnstile widget's hostnames, or the check fails.
 
