@@ -74,3 +74,15 @@ header.header {
   :is(th, td):not(:where(.not-content *)) {
   border-bottom: 0;
 }
+
+/* covers every animation, including ones added later */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
