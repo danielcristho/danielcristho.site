@@ -328,9 +328,7 @@ Why we switched:
 - **Updates while the answer streams.** Streamlit reruns the whole script on every interaction, so updating the page token by token gets awkward.
 - **One Python process serves the web app,** which makes the chatbot easy to put in a pod later.
 
-The first version of the chatbot was an assistant for AWS Community Day Jakarta 2026. The whole event knowledge base (around 2k tokens) went into the system prompt, and the load test numbers above were measured with that prompt. A 1.5B model answered lookups of one line well, but failed questions that need many lines, like "who speaks from AWS?". The [next post](/blog/llm-on-eks-hyperparametertuning/#why-not-the-event-chatbot) measures this and explains why we moved to Text-to-SQL.
-
-The app is now a plain SQL assistant: paste a `CREATE TABLE`, ask a question, and the model replies with SQL. The system prompt is in [`src/prompt.py`](https://github.com/danielcristho/eks-cdk-llm/blob/main/hypertuning_llm/src/prompt.py), and the streaming code with time to first token is in [`src/llm.py`](https://github.com/danielcristho/eks-cdk-llm/blob/main/hypertuning_llm/src/llm.py).
+The app is a SQL assistant: paste a `CREATE TABLE`, ask a question, and the model replies with SQL. The system prompt is in [`src/prompt.py`](https://github.com/danielcristho/eks-cdk-llm/blob/main/hypertuning_llm/src/prompt.py), and the streaming code with time to first token is in [`src/llm.py`](https://github.com/danielcristho/eks-cdk-llm/blob/main/hypertuning_llm/src/llm.py).
 
 vLLM is private now, so run the app from your laptop through a port-forward:
 

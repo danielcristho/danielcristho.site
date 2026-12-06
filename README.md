@@ -13,10 +13,12 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 ## What's included
 
 - Blog with MDX support
-- Comments via Giscus
+- Comments and reactions via Waline (self-hosted on Vercel + Neon), no GitHub account needed
+- Email signup for new posts via Buttondown
 - Analytics with Umami self hosted
 - Share buttons for posts
 - Series box at the top of posts that belong to a series
+- Social preview image (og:image) per page with title and series, made at build time (`src/pages/og/`)
 - Basic SEO stuff
 
 ## Built with
@@ -26,7 +28,9 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 - Tailwind CSS (not fully)
 - Neon DB (PostgreSQL serverless) + Prisma
 - Umami Analytics
-- Giscus Comments
+- Waline Comments
+- Buttondown (newsletter)
+- astro-og-canvas (social preview images)
 
 ## Analytics API
 
@@ -50,7 +54,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 │   ├── components/
 │   │   ├── FloatingImages.astro    # Hero photos
 │   │   ├── Footer.astro            # Footer, back to top, shooting stars
-│   │   ├── Giscus.astro            # Comment system
+│   │   ├── Waline.astro            # Comments and reactions, lazy loaded
 │   │   ├── Head.astro              # HTML head, analytics, font preloads
 │   │   ├── Header.astro            # Nav bar
 │   │   ├── Logo.astro              # Inlines public/logo/favicon.svg, animates it
@@ -58,7 +62,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 │   │   ├── SeriesToc.astro         # Series box for posts with a series field
 │   │   ├── ShareButtons.astro      # Social share buttons
 │   │   ├── SocialIcons.astro       # Social media icons
-│   │   ├── SubscribeLinks.astro    # Feed and newsletter links
+│   │   ├── Subscribe.astro         # Email signup (Buttondown)
 │   │   ├── TableOfContents.astro   # TOC component
 │   │   ├── TilGraph.astro          # Tag graph and constellation mode
 │   │   ├── TilList.astro           # TIL note list
@@ -75,6 +79,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 │   │       ├── blog/       # Blog posts (.mdx)
 │   │       └── til/        # TIL notes, one folder per topic
 │   ├── pages/
+│   │   ├── og/[...route].ts # Social preview image per page
 │   │   ├── api/            # Analytics endpoints
 │   │   │   ├── debug-umami.js      # Debug endpoint (dev only)
 │   │   │   ├── pageviews/[slug].js # Page views per post
@@ -89,6 +94,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 │   │   └── umami-auth.ts       # Umami API authentication
 │   ├── content.config.ts   # Content collections and frontmatter schema
 │   └── routeData.ts        # Per route CSS and TIL pagination
+├── waline/                 # Waline comment server (its own Vercel project)
 ├── astro.config.mjs        # Astro configuration
 ├── pnpm-workspace.yaml     # Holds patchedDependencies
 └── package.json
@@ -149,6 +155,52 @@ DATABASE_URL="postgresql://postgres.xxx:password@aws-1-region.pooler.supabase.co
 ```
 
 **Why Neon?** Better connection pooling and fewer deployment issues compared to Supabase.
+
+### Comments setup (Waline)
+
+The comment server lives in `waline/` and is deployed as a separate Vercel project. It stores comments in Neon.
+
+1. Create a Neon database and run the Waline schema ([waline.pgsql](https://github.com/walinejs/waline/blob/main/assets/waline.pgsql)) in it.
+2. Deploy the server:
+
+   ```sh
+   cd waline
+   npx vercel        # first time: creates the project
+   npx vercel --prod
+   ```
+
+3. Set these env vars in the Waline Vercel project, then redeploy:
+
+   | Variable                                                | Value                                                                    |
+   | :------------------------------------------------------ | :----------------------------------------------------------------------- |
+   | `PG_HOST`, `PG_PORT`, `PG_DB`, `PG_USER`, `PG_PASSWORD` | From the Neon connection string (`PG_DB` = the database with the schema) |
+   | `PG_SSL`                                                | `true`                                                                   |
+   | `SITE_NAME`, `SITE_URL`                                 | Your blog name and URL                                                   |
+   | `SECURE_DOMAINS`                                        | Your blog domain, e.g. `danielcristho.site,localhost`                    |
+   | `JWT_TOKEN`                                             | Any long random string                                                   |
+   | `COMMENT_AUDIT`                                         | `true` to approve comments before they show                              |
+   | `TURNSTILE_KEY`, `TURNSTILE_SECRET`                     | Cloudflare Turnstile keys (spam check)                                   |
+   | `DISCORD_WEBHOOK`, `DISCORD_TEMPLATE`                   | Optional, sends new comments to a Discord channel                        |
+
+4. Open `https://<your-waline>.vercel.app/ui/register`. The first account becomes the admin. Approve comments at `/ui`.
+5. Put the server URL and Turnstile site key in `src/components/Waline.astro`.
+
+Keep `waline/.env` out of git. It is already in `.gitignore`.
+
+Add your blog domain and the Waline domain to the Turnstile widget's hostnames, or the check fails.
+
+### Newsletter setup (Buttondown)
+
+1. Create an account at [buttondown.com](https://buttondown.com). New accounts go through a short review before they can send.
+2. Put your username in the form action in `src/components/Subscribe.astro`:
+
+   ```
+   https://buttondown.com/api/emails/embed-subscribe/<username>
+   ```
+
+The form shows under every blog post and on the About page. Buttondown sends the confirm email and adds the unsubscribe link.
+
+The free plan does not send emails from RSS. For each new post, write a short email in Buttondown (Emails → New email): the title, one or two sentences, and the link.
 
 ### Deployment
 

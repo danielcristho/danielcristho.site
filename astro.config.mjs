@@ -3,7 +3,6 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 import starlightBlog from "starlight-blog";
 import starlightCoolerCredit from "starlight-cooler-credit";
-import starlightGiscus from "starlight-giscus";
 import starlightImageZoom from "starlight-image-zoom";
 import starlightLinksValidator from "starlight-links-validator";
 import starlightThemeRapide from "starlight-theme-rapide";
@@ -86,13 +85,6 @@ export default defineConfig({
           errorOnInvalidHashes: false,
         }),
         starlightImageZoom(),
-        starlightGiscus({
-          repo: "danielcristho/danielcristho.site",
-          repoId: "R_kgDOMo7Jhw",
-          category: "General",
-          categoryId: "DIC_kwDOMo7Jh84Cj76O",
-          lazy: true,
-        }),
         starlightBlog({
           pathname: "/blog",
           rss: true,

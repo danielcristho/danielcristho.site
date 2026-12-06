@@ -1,7 +1,8 @@
 ---
 import Default from "starlight-blog/overrides/MarkdownContent.astro";
-import Giscus from "../Giscus.astro";
+import Waline from "../Waline.astro";
 import SeriesToc from "../SeriesToc.astro";
+import Subscribe from "../Subscribe.astro";
 import ImageZoom from "starlight-image-zoom/components/ImageZoom.astro";
 
 const isBlogPost = Astro.url.pathname.startsWith("/blog/");
@@ -14,10 +15,12 @@ const isBlogPost = Astro.url.pathname.startsWith("/blog/");
   <slot />
 </Default>
 
+{isBlogPost && <Subscribe />}
+
 {
   isBlogPost && (
     <div style="margin-top: 3rem;">
-      <Giscus />
+      <Waline />
     </div>
   )
 }

@@ -12,3 +12,6 @@ src/content/docs/blog/run-firefox-on-docker.mdx
 # Astro files with complex syntax
 src/content/docs/blog/index.astro
 src/components/TableOfContents.astro
+
+# Waline
+waline/

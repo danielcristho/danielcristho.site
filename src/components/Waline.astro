@@ -1,0 +1,53 @@
+---
+// This component is used to load the Waline comment system on the page.
+
+// Server URL and Turnstile key.
+const serverURL = "https://waline-six-liard.vercel.app";
+const turnstileKey = "0x4AAAAAAGcO5QeuUu3-4bSJ";
+---
+
+<div id="waline" data-server={serverURL} data-turnstile={turnstileKey}></div>
+
+<script>
+  import "@waline/client/style";
+
+  const el = document.getElementById("waline")!;
+
+  // Load Waline only when the reader gets close to the comments.
+  new IntersectionObserver(
+    async ([entry], observer) => {
+      if (!entry.isIntersecting) return;
+      observer.disconnect();
+      const { init } = await import("@waline/client");
+      init({
+        el,
+        serverURL: el.dataset.server!,
+        turnstileKey: el.dataset.turnstile,
+        path: location.pathname.replace(/\/$/, ""),
+        lang: "en",
+        dark: 'html[data-theme="dark"]',
+        login: "enable",
+        meta: ["nick", "mail"],
+        requiredMeta: ["nick"],
+        reaction: true,
+        imageUploader: false,
+        search: false,
+      });
+    },
+    { rootMargin: "400px" }
+  ).observe(el);
+</script>
+
+<style is:global>
+  #waline {
+    --waline-theme-color: var(--sl-color-accent);
+    --waline-active-color: var(--sl-color-accent-high);
+    --waline-bg-color: var(--sl-color-bg);
+    --waline-bg-color-light: var(--sl-color-bg-nav);
+    --waline-color: var(--sl-color-text);
+    --waline-light-grey: var(--sl-color-gray-3);
+    --waline-border-color: var(--sl-color-gray-5);
+    --waline-font-size: var(--sl-text-sm);
+    --waline-border-radius: 0.5rem;
+  }
+</style>
