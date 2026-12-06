@@ -21,7 +21,7 @@ cover:
 
 Hi there! 👋🏽 In the previous posts, the stack serves, scales and fine-tunes `Qwen2.5-1.5B-Instruct` on EKS. Before production, a teammate asked: "what if one Availability Zone breaks, when a new GPU replica takes about 8 minutes to serve traffic?"
 
-So in this post, we will test Amazon Application Recovery Controller (ARC) zonal shift [(AWS, n.d.-d)](#references) on this stack. We will also look at the cost of keeping GPUs warm in every AZ, against scaling GPUs to zero.
+So in this post, we will test Amazon Application Recovery Controller (ARC) zonal shift [(ARC Docs)](#references) on this stack. We will also look at the cost of keeping GPUs warm in every AZ, against scaling GPUs to zero.
 
 ## TL;DR
 
@@ -35,7 +35,7 @@ So in this post, we will test Amazon Application Recovery Controller (ARC) zonal
 
 The code is in the [`survive_llm`](https://github.com/danielcristho/eks-cdk-llm/tree/main/survive_llm) folder. Four changes:
 
-- **EKS zonal shift on.** `eks.Cluster` has no prop for zonal shift, so an `AwsCustomResource` calls `UpdateClusterConfig` after the cluster exists [(AWS, n.d.-c)](#references):
+- **EKS zonal shift on.** `eks.Cluster` has no prop for zonal shift, so an `AwsCustomResource` calls `UpdateClusterConfig` after the cluster exists [(EKS Docs)](#references):
 
 ```python
 cr.AwsCustomResource(
@@ -65,7 +65,7 @@ During a shift away from `us-east-1a`, the Service sends requests to the replica
 
 In the [scaling post](/blog/llm-on-eks-scale-llm/), GPU nodes went to zero when nobody was chatting. That costs nothing while idle, but the first request after a quiet hour waits about 8 minutes for Karpenter to launch a node and vLLM to load the model.
 
-Static stability [(Furr, 2019)](#references) works the other way. The capacity to survive an AZ loss runs before the failure, so recovery does not depend on launching anything during the outage, when the EC2 API in that Region may be busy or impaired. For us, that means one warm `g4dn.xlarge` per AZ, all day, at On-Demand prices [(AWS, n.d.-a)](#references):
+Static stability [(Amazon Builders' Library)](#references) works the other way. The capacity to survive an AZ loss runs before the failure, so recovery does not depend on launching anything during the outage, when the EC2 API in that Region may be busy or impaired. For us, that means one warm `g4dn.xlarge` per AZ, all day, at On-Demand prices [(EC2 Pricing)](#references):
 
 | Setup                 | GPU cost (us-east-1, On-Demand) | When an AZ breaks                                                  |
 | --------------------- | ------------------------------- | ------------------------------------------------------------------ |
@@ -77,7 +77,7 @@ This post tests the last row. Whether $770 a month is worth it depends on who wa
 
 ## What Zonal Shift Moves and What It Leaves
 
-Here is what EKS did during the shift, read from `kubectl` and the API. The EKS docs describe the same steps [(AWS, n.d.-c)](#references):
+Here is what EKS did during the shift, read from `kubectl` and the API. The EKS docs describe the same steps [(EKS Docs)](#references):
 
 - **EndpointSlices.** The endpoints in the shifted AZ left `vllm-serve-svc`, and the slice got the label `eks-arc-zonal-shift/impaired-zone: us-east-1a`. kube-proxy stops sending Service traffic there.
 - **Nodes.** Every node in the AZ got the taint `eks-arc-zonal-shift/impaired-zone=us-east-1a:NoSchedule` and was cordoned. Nothing new schedules there.
@@ -86,7 +86,7 @@ Here is what EKS did during the shift, read from `kubectl` and the API. The EKS 
 What the shift leaves to us:
 
 - **Karpenter.** During the shift, Karpenter launched a GPU node in `us-east-1a` for a pod that needed that zone, and EKS tainted the node a few seconds later. More on that in the results.
-- **The Ray head.** There is one head pod, and in this run the head sat in `us-east-1a`. The shift hid the head's endpoint, but if the AZ went down for real, the head would go with the AZ, and the whole RayCluster with the head. Surviving that needs GCS fault tolerance with an external Redis [(Ray Project, n.d.)](#references), which this stack does not have.
+- **The Ray head.** There is one head pod, and in this run the head sat in `us-east-1a`. The shift hid the head's endpoint, but if the AZ went down for real, the head would go with the AZ, and the whole RayCluster with the head. Surviving that needs GCS fault tolerance with an external Redis [(Ray Docs)](#references), which this stack does not have.
 - **Ray's own routing.** The shift steers the Kubernetes Service. Once a request reaches a Ray Serve proxy, Ray picks the replica, and Ray does not know about the shift.
 - **Stateful pieces.** The KFP database is a single-AZ RDS instance. Pipelines stop if that AZ goes. Serving does not.
 
@@ -115,7 +115,7 @@ $ aws ec2 describe-availability-zones --query 'AvailabilityZones[].[ZoneName,Zon
 $ kubectl get nodes -L topology.kubernetes.io/zone,role,workload
 ```
 
-Zonal shift takes an AZ ID (`use1-az1`), not an AZ name (`us-east-1a`). AWS maps names to physical zones per account [(AWS, n.d.-b)](#references), so `us-east-1a` in two accounts can be two different data centers, while the ID is the same everywhere. The first command prints the name to ID mapping. The second lists the nodes with their zone label, so we can pick an AZ that holds a GPU worker.
+Zonal shift takes an AZ ID (`use1-az1`), not an AZ name (`us-east-1a`). AWS maps names to physical zones per account [(AWS RAM Docs)](#references), so `us-east-1a` in two accounts can be two different data centers, while the ID is the same everywhere. The first command prints the name to ID mapping. The second lists the nodes with their zone label, so we can pick an AZ that holds a GPU worker.
 
 Then put steady load on the Service that zonal shift steers:
 
@@ -242,7 +242,7 @@ Karpenter launched a new `g4dn.xlarge` in `us-east-1a` for the pod. EKS tainted 
 
 So the rule that keeps one replica per AZ in normal times blocks the replacement during a shift. The cordoned AZ still counts as a zone with 0 workers. Two options, neither tested yet:
 
-- `nodeTaintsPolicy: Honor` on the constraint [(Kubernetes, n.d.)](#references). Nodes with a taint the pod does not tolerate (the zonal shift taint) leave the skew math, the shifted AZ drops out, and the replacement can go to the healthy AZ.
+- `nodeTaintsPolicy: Honor` on the constraint [(Kubernetes Docs)](#references). Nodes with a taint the pod does not tolerate (the zonal shift taint) leave the skew math, the shifted AZ drops out, and the replacement can go to the healthy AZ.
 - `whenUnsatisfiable: ScheduleAnyway`, which turns the rule into a preference. Simpler, but two replicas can end up in one AZ in normal times.
 
 ## Deploy
@@ -271,13 +271,13 @@ Next: try `nodeTaintsPolicy: Honor` with Karpenter, and measure what GCS fault t
 
 ## References
 
-- AWS. (n.d.-a). [Amazon EC2 On-Demand Pricing](https://aws.amazon.com/ec2/pricing/on-demand/).
-- AWS. (n.d.-b). [Availability Zone IDs for your AWS resources](https://docs.aws.amazon.com/ram/latest/userguide/working-with-az-ids.html). AWS Resource Access Manager User Guide.
-- AWS. (n.d.-c). [Learn about Amazon Application Recovery Controller (ARC) zonal shift in Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/zone-shift.html). Amazon EKS User Guide.
-- AWS. (n.d.-d). [Zonal shift in ARC](https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.html). Amazon Application Recovery Controller Developer Guide.
-- Furr, M. (2019). [Static stability using Availability Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/). The Amazon Builders' Library.
-- Kubernetes. (n.d.). [Pod Topology Spread Constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/). Kubernetes Documentation.
-- Ray Project. (n.d.). [GCS fault tolerance in KubeRay](https://docs.ray.io/en/latest/cluster/kubernetes/user-guides/kuberay-gcs-ft.html). Ray Documentation.
+- [AWS Docs: Zonal shift in ARC](https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.html)
+- [AWS Docs: Learn about Amazon Application Recovery Controller (ARC) zonal shift in Amazon EKS](https://docs.aws.amazon.com/eks/latest/userguide/zone-shift.html)
+- [AWS Docs: Availability Zone IDs for your AWS resources](https://docs.aws.amazon.com/ram/latest/userguide/working-with-az-ids.html)
+- [AWS: Amazon EC2 On-Demand Pricing](https://aws.amazon.com/ec2/pricing/on-demand/)
+- [Amazon Builders' Library: Static stability using Availability Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)
+- [Kubernetes Docs: Pod Topology Spread Constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/)
+- [Ray Docs: GCS fault tolerance in KubeRay](https://docs.ray.io/en/latest/cluster/kubernetes/user-guides/kuberay-gcs-ft.html)
 
 :::tip[Source Code]
 Wanna see the full code? See the repo here: [danielcristho/eks-cdk-llm](https://github.com/danielcristho/eks-cdk-llm)
