@@ -21,7 +21,7 @@ cover:
 
 Hi there! 👋🏽 A quick recap before we start. In the [Kubeflow pipeline post](/blog/llm-on-eks-pipeline-kubeflow/), we fine-tuned `Qwen2.5-1.5B-Instruct` with LoRA, quantized the model with AWQ, and pushed the result to S3. In the [previous post](/blog/llm-on-eks-gitops/), vLLM started serving that model from S3, and switching to a new model became a Git commit that Argo CD rolls out. We call this model **model A**.
 
-But the LoRA settings of model A (`r=16`, `alpha=32`, `lr=5e-5`) were not measured. They were common defaults. The training used all 200 examples with no held-out set, so the only signal was the training loss. A lower training loss shows the model is learning. It does not show the settings are good. Also, `5e-5` is low for LoRA. Many setups use `1e-4` to `2e-4`.
+But the LoRA settings of model A (`r=16`, `alpha=32`, lr = 5 × 10<sup>-5</sup>) were not measured. They were common defaults. The training used all 200 examples with no held-out set, so the only signal was the training loss. A lower training loss shows the model is learning. It does not show the settings are good. Also, 5 × 10<sup>-5</sup> is low for LoRA. Many setups use 1 × 10<sup>-4</sup> to 2 × 10<sup>-4</sup>.
 
 In this post, we measure the settings. Ray Tune tries several LoRA configs in the pipeline, a test set scores the result, and the new model (**model B**) rolls out with a Git commit.
 
@@ -37,17 +37,17 @@ The task in this post is **Text-to-SQL**. The model gets a `CREATE TABLE` and a 
 
 ## What LoRA Does
 
-LoRA (Low-Rank Adaptation) is a way to fine-tune a large model without training all of its weights [[1]](#references). The original weights stay frozen. For some weight matrices, LoRA adds two small matrices, `A` and `B`, and only these two are trained. The update to a weight `W` is:
+LoRA (Low-Rank Adaptation) is a way to fine-tune a large model without training all of its weights [(Hu et al., 2022)](#references). The original weights stay frozen. For some weight matrices, LoRA adds two small matrices, `A` and `B`, and only these two are trained. The update to a weight `W` is:
 
 ```
 W' = W + (alpha / r) * B * A
 ```
 
-- **`r` (rank)** is the inner size of `A` and `B`. A small `r` means fewer trainable weights. The LoRA paper shows that a small `r` works well for many tasks [[1]](#references).
+- **`r` (rank)** is the inner size of `A` and `B`. A small `r` means fewer trainable weights. The LoRA paper shows that a small `r` works well for many tasks [(Hu et al., 2022)](#references).
 - **`lora_alpha`** scales the update. With `r=16` and `alpha=32`, the update is multiplied by 2.
 - **`learning_rate`** is how big each training step is. LoRA is not special here, but the right value depends on `r` and `alpha`.
 
-Only `A` and `B` are trained, so the trainable weights are a small part of the model, and the training fits on one T4 GPU. These three settings are what Ray Tune searches in this post. We use the [PEFT](https://huggingface.co/docs/peft) library from Hugging Face for LoRA [[2]](#references).
+Only `A` and `B` are trained, so the trainable weights are a small part of the model, and the training fits on one T4 GPU. These three settings are what Ray Tune searches in this post. We use the [PEFT](https://huggingface.co/docs/peft) library from Hugging Face for LoRA [(Hugging Face, n.d.)](#references).
 
 ## What We Want to Find Out
 
@@ -114,7 +114,7 @@ The pipeline now runs five steps: prepare the dataset, search LoRA configs with 
 
 ### Ray Tune in One Pod
 
-The cluster already has a RayCluster, but the RayCluster serves vLLM. Its GPU workers hold the model, and one worker for training means one replica less for users. So `tune_hyperparams` starts its own Ray inside the pipeline pod, on the pod's one T4 GPU, and runs Ray Tune [[4]](#references) there:
+The cluster already has a RayCluster, but the RayCluster serves vLLM. Its GPU workers hold the model, and one worker for training means one replica less for users. So `tune_hyperparams` starts its own Ray inside the pipeline pod, on the pod's one T4 GPU, and runs Ray Tune [(Liaw et al., 2018)](#references) there:
 
 ```python
 ray.init(num_gpus=1 if use_gpu else 0, include_dashboard=False)
@@ -132,7 +132,7 @@ param_space={
 },
 ```
 
-Each trial trains LoRA on 80% of the 1,000 training rows and evaluates on the other 20% after every epoch. Then the trial reports `eval_loss` to Ray Tune. ASHA [[3]](#references) (`grace_period=1`, `reduction_factor=2`) uses that number to compare trials after the first epoch and stop the weak ones, so weak trials do not use the GPU for epochs 2 and 3. A config in the top half runs up to `max_t`, 3 epochs.
+Each trial trains LoRA on 80% of the 1,000 training rows and evaluates on the other 20% after every epoch. Then the trial reports `eval_loss` to Ray Tune. ASHA [(Li et al., 2020)](#references), with `grace_period=1` and `reduction_factor=2`, uses that number to compare trials after the first epoch and stop the weak ones, so weak trials do not use the GPU for epochs 2 and 3. A config in the top half runs up to `max_t`, 3 epochs.
 
 Two settings are for the single T4:
 
@@ -141,7 +141,7 @@ Two settings are for the single T4:
 
 ### The Baseline in the Trials
 
-The old settings (`r=16`, `alpha=32`, `lr=5e-5`) go in as the first trial:
+The old settings (`r=16`, `alpha=32`, lr = 5 × 10<sup>-5</sup>) go in as the first trial:
 
 ```python
 search_alg=BasicVariantGenerator(points_to_evaluate=[baseline]),
@@ -221,40 +221,33 @@ NB: Check `num_trials` before you start the run. Our first `sql-tuned` run start
 
 ### Trials in `sql-tuned`
 
-The `trials_report` of `sql-tuned`, sorted by eval loss. Learning rates are in scientific notation, the same as in the code: `3.06e-4` is 3.06 × 10⁻⁴, or 0.000306, and `5e-5` is 0.00005.
+The `trials_report` of `sql-tuned`, sorted by eval loss. The code writes learning rates like `5e-5`, which is 5 × 10<sup>-5</sup> or 0.00005.
 
-| `lora_r` | `lora_alpha` | `learning_rate` | Epochs run | `eval_loss` | Note     |
-| -------- | ------------ | --------------- | ---------- | ----------- | -------- |
-| 16       | 16           | 3.06e-4         | 3          | 0.0624      |          |
-| 32       | 16           | 2.39e-4         | 3          | 0.0627      |          |
-| 32       | 64           | 9.08e-5         | 3          | 0.0643      |          |
-| 32       | 64           | 7.41e-5         | 3          | 0.0661      |          |
-| 16       | 32           | 5.00e-5         | 3          | 0.0759      | baseline |
-| 32       | 16           | 1.03e-4         | 1          | 0.0805      |          |
+| `lora_r` | `lora_alpha` | `learning_rate`        | Epochs run | `eval_loss` | Note     |
+| -------- | ------------ | ---------------------- | ---------- | ----------- | -------- |
+| 16       | 16           | 3.06 × 10<sup>-4</sup> | 3          | 0.0624      |          |
+| 32       | 16           | 2.39 × 10<sup>-4</sup> | 3          | 0.0627      |          |
+| 32       | 64           | 9.08 × 10<sup>-5</sup> | 3          | 0.0643      |          |
+| 32       | 64           | 7.41 × 10<sup>-5</sup> | 3          | 0.0661      |          |
+| 16       | 32           | 5 × 10<sup>-5</sup>    | 3          | 0.0759      | baseline |
+| 32       | 16           | 1.03 × 10<sup>-4</sup> | 1          | 0.0805      |          |
 
 - The tune step took about 40 minutes for 6 trials. One full trial takes about 7 minutes.
 - ASHA stopped one trial after epoch 1. The other 5 ran all 3 epochs, because with 6 trials and `reduction_factor=2`, half of the trials pass each rung.
-- The top two rows have the highest learning rates, and the loss goes up as the learning rate goes down. `r=16` with `lr=3.06e-4` has a lower loss than `r=32` with `lr=2.39e-4`. For this task, learning rate matters more than rank.
+- The top two rows have the highest learning rates, and the loss goes up as the learning rate goes down. `r=16` with lr = 3.06 × 10<sup>-4</sup> has a lower loss than `r=32` with lr = 2.39 × 10<sup>-4</sup>. For this task, learning rate matters more than rank.
 - The baseline ranks 5 of 6. The baseline eval loss in `sql-baseline` was 0.0762, close to the 0.0759 here, so the number is stable between runs.
 
-{
-// MEME 1 (placeholder, not rendered)
-// Theme: "the guess and the measurement".
-// Idea: two panels. Top: "picking common LoRA defaults" with a confident face.
-// Bottom: "the trials table" showing the baseline at rank 5 of 6.
-// Template ideas: Drake (reject/approve), or "Trying to be serious" face.
-// Alt text: "Common defaults, ranked 5 of 6."
-}
+![No to the common LoRA defaults, yes to the settings the trials picked.](https://res.cloudinary.com/diunivf9n/image/upload/v1796557950/b7hh88_v6s8n1.jpg)
 
 ### Scores on the Test Set
 
 `evaluate_sql` scores each model in fp16 with greedy decoding:
 
-| Model                                              | Exact match |
-| -------------------------------------------------- | ----------- |
-| Base `Qwen2.5-1.5B-Instruct`                       | 48.0%       |
-| LoRA, old settings (`r=16`, `alpha=32`, `lr=5e-5`) | 64.5%       |
-| LoRA, tuned (`r=16`, `alpha=16`, `lr=3.06e-4`)     | 70.0%       |
+| Model                                                             | Exact match |
+| ----------------------------------------------------------------- | ----------- |
+| Base `Qwen2.5-1.5B-Instruct`                                      | 48.0%       |
+| LoRA, old settings (`r=16`, `alpha=32`, lr = 5 × 10<sup>-5</sup>) | 64.5%       |
+| LoRA, tuned (`r=16`, `alpha=16`, lr = 3.06 × 10<sup>-4</sup>)     | 70.0%       |
 
 In the table above, fine-tuning adds 16.5 points (48.0% to 64.5%), and tuning adds 5.5 more (64.5% to 70.0%). Both runs beat the base model, so both runs uploaded a model to S3.
 
@@ -280,13 +273,7 @@ $ git push
 
 The switch took about 25 minutes from push to traffic on model B. Argo CD synced in 30 seconds. Most of the time, the new Ray head was `Pending` and waiting for 1.5 CPU, the same problem as in the [previous post](/blog/llm-on-eks-gitops/#a-switch-needs-room-for-two-clusters). We scaled the system node group from 3 to 4 by hand. Without that wait, the switch takes about 12 minutes.
 
-{
-// MEME 2 (placeholder, not rendered)
-// Theme: waiting for the cluster.
-// Idea: "me after git push" sitting and waiting, caption "Ray head: Pending, needs 1.5 CPU".
-// Template ideas: Skeleton waiting on a bench, or "Patiently waiting" cat.
-// Alt text: "Waiting for the new Ray head to get 1.5 CPU."
-}
+![Ray head: Pending, waiting for 1.5 CPU.](https://res.cloudinary.com/diunivf9n/image/upload/v1796558107/b7hhdr_ozefoj.jpg)
 
 ### Scoring the Served Model
 
@@ -308,7 +295,7 @@ $ just eval-sql
 | Model B (Text-to-SQL) | 63.5%       |
 
 - **Model A scores below the base model** (39.5% in this table, 48.0% in the [test set table](#scores-on-the-test-set)). The guanaco fine-tune made Qwen weaker at SQL. A fine-tune for one task can reduce skill in another task.
-- **Model B scores 63.5%, not 70.0%.** AWQ [[5]](#references) and generation in vLLM take about 6.5 points. For example, the AWQ model wrote `SUM(points) AS Total` where the fp16 model wrote `SUM(points)`.
+- **Model B scores 63.5%, not 70.0%.** AWQ [(Lin et al., 2024)](#references) and generation in vLLM take about 6.5 points. For example, the AWQ model wrote `SUM(points) AS Total` where the fp16 model wrote `SUM(points)`.
 
 In the chat app, you can see the difference on the first question. Model A answers with a fenced, multi-line query and an alias:
 
@@ -352,11 +339,11 @@ Next steps:
 
 ## References
 
-1. Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. (2022). [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685). ICLR 2022.
-2. Hugging Face. [PEFT: Parameter-Efficient Fine-Tuning](https://huggingface.co/docs/peft). Documentation.
-3. Li, L., Jamieson, K., Rostamizadeh, A., Gonina, E., Ben-tzur, J., Hardt, M., Recht, B., and Talwalkar, A. (2020). [A System for Massively Parallel Hyperparameter Tuning](https://arxiv.org/abs/1810.05934). MLSys 2020.
-4. Liaw, R., Liang, E., Nishihara, R., Moritz, P., Gonzalez, J. E., and Stoica, I. (2018). [Tune: A Research Platform for Distributed Model Selection and Training](https://arxiv.org/abs/1807.05118). arXiv:1807.05118.
-5. Lin, J., Tang, J., Tang, H., Yang, S., Chen, W.-M., Wang, W.-C., Xiao, G., Dang, X., Gan, C., and Han, S. (2024). [AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978). MLSys 2024.
+- Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. (2022). [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685). ICLR 2022.
+- Hugging Face. (n.d.). [PEFT: Parameter-Efficient Fine-Tuning](https://huggingface.co/docs/peft). Documentation.
+- Li, L., Jamieson, K., Rostamizadeh, A., Gonina, E., Ben-tzur, J., Hardt, M., Recht, B., and Talwalkar, A. (2020). [A System for Massively Parallel Hyperparameter Tuning](https://arxiv.org/abs/1810.05934). MLSys 2020.
+- Liaw, R., Liang, E., Nishihara, R., Moritz, P., Gonzalez, J. E., and Stoica, I. (2018). [Tune: A Research Platform for Distributed Model Selection and Training](https://arxiv.org/abs/1807.05118). arXiv:1807.05118.
+- Lin, J., Tang, J., Tang, H., Yang, S., Chen, W.-M., Wang, W.-C., Xiao, G., Dang, X., Gan, C., and Han, S. (2024). [AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978). MLSys 2024.
 
 :::tip[Source Code]
 Wanna see the full code? See the repo here: [danielcristho/eks-cdk-llm](https://github.com/danielcristho/eks-cdk-llm)
