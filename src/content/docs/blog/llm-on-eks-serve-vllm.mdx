@@ -17,7 +17,7 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1777643746/llm-eks_n0hg9f.webp
 ---
 
-Last year, I mentioned that I'm interested in learning how to serve LLMs in production. At first it was just curiosity, but over time I wanted to actually try building something—not just reading about it.
+Last year, I mentioned that I'm interested in learning how to serve LLMs in production. At first it was just curiosity, but over time I wanted to actually try building something, not just reading about it.
 
 This post is a small step in that direction: serving an LLM using [vLLM](https://github.com/vllm-project/vllm), deployed on [Amazon EKS](https://aws.amazon.com/eks), provisioned the infra using [AWS CDK](https://github.com/aws/aws-cdk), and wrapped into a simple chatbot using [Streamlit](https://github.com/streamlit/streamlit).
 
@@ -56,22 +56,22 @@ AWS usually limits new accounts to 0 vCPUs for "Running On-Demand G and VT insta
 
 ## The Stack
 
-- vLLM — inference engine for the LLM. Fast, supports streaming, and exposes an OpenAI-compatible API out of the box.
-- Amazon EKS — managed Kubernetes to run the vLLM workload on a GPU node.
-- AWS CDK — infrastructure as code in Python. One `cdk deploy` and everything is provisioned.
-- Streamlit — simple chatbot UI that talks to the vLLM endpoint.
+- vLLM: inference engine for the LLM. Fast, supports streaming, and exposes an OpenAI-compatible API out of the box.
+- Amazon EKS: managed Kubernetes to run the vLLM workload on a GPU node.
+- AWS CDK: infrastructure as code in Python. One `cdk deploy` and everything is provisioned.
+- Streamlit: simple chatbot UI that talks to the vLLM endpoint.
 
 ## Why vLLM?
 
-There are a few ways to serve an LLM — you could use TGI, Triton, or just raw HuggingFace `transformers`. I went with vLLM for a few reasons:
+There are a few ways to serve an LLM. You could use TGI, Triton, or just raw HuggingFace `transformers`. I went with vLLM for a few reasons:
 
-- **PagedAttention** — manages GPU memory more efficiently, which matters a lot on a single `g4dn.xlarge`
-- **OpenAI-compatible API** — the chatbot can use the `openai` Python SDK without any changes
-- **Streaming support** — responses stream token by token, which makes the chatbot feel more responsive
+- **PagedAttention.** Manages GPU memory more efficiently, which matters a lot on a single `g4dn.xlarge`
+- **OpenAI-compatible API.** The chatbot can use the `openai` Python SDK without any changes
+- **Streaming support.** Responses stream token by token, which makes the chatbot feel more responsive
 
 ## Why EKS?
 
-II could've just spun up an EC2 instance and SSH'd in. But that's not really building reliable infrastructure — that's just running a script on a server.
+I could've just spun up an EC2 instance and SSH'd in. But that's not really building reliable infrastructure. That's just running a script on a server.
 
 EKS gives us a proper environment to run GPU workloads: node groups, taints and tolerations to make sure only the vLLM pod lands on the GPU node, and a LoadBalancer service to expose the endpoint.
 
@@ -113,7 +113,7 @@ cluster = eks.Cluster(
 ```
 
 :::note
-`default_capacity=0` means no default node group — we define our own below.
+`default_capacity=0` means no default node group. We define our own below.
 :::
 
 We have two node groups:
@@ -202,7 +202,7 @@ We will create those instances:
 
 The `VllmStack` takes the cluster from `EksStack` and deploys vLLM on top of it.
 
-First, we install the NVIDIA device plugin via Helm. This is what makes EKS aware of the GPU on the node — without it, you can't request `nvidia.com/gpu` as a resource in your pod spec.
+First, we install the NVIDIA device plugin via Helm. This is what makes EKS aware of the GPU on the node. Without it, you can't request `nvidia.com/gpu` as a resource in your pod spec.
 
 ```python title="vllm_stack.py"
 
@@ -221,7 +221,7 @@ cluster.add_helm_chart(
 ```
 
 :::note
-The toleration on the plugin itself — it needs to run on the GPU node to expose the GPU, so it has to tolerate the taint we set earlier.
+The toleration on the plugin itself: it needs to run on the GPU node to expose the GPU, so it has to tolerate the taint we set earlier.
 :::
 
 Then the vLLM Deployment:
@@ -541,7 +541,7 @@ Open the URL in your browser, and you should see a simple chatbot interface. Typ
 
 ## Conclusion
 
-Serving an LLM is a bit different than deploying a typical web app. Memory constraints are real—we had to use an AWQ quantized model just to make it fit inside a single `g4dn.xlarge` instance without hitting OOM. But combining vLLM for inference and AWS CDK to spin up the EKS infrastructure makes the whole setup pretty straightforward.
+Serving an LLM is a bit different than deploying a typical web app. Memory constraints are real. We had to use an AWQ quantized model just to make it fit inside a single `g4dn.xlarge` instance without hitting OOM. But combining vLLM for inference and AWS CDK to spin up the EKS infrastructure makes the whole setup pretty straightforward.
 
 :::danger[Clean Up Resources]
 Don't forget to run `cdk destroy --all` when you're done! Leaving an EKS cluster and a `g4dn.xlarge` node running 24/7 will result in a very hefty AWS bill.😄😄

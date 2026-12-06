@@ -13,19 +13,16 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 ## What's included
 
 - Blog with MDX support
-- Comments and reactions via Waline (self-hosted on Vercel + Neon), no GitHub account needed
+- Comments and reactions via Waline (self-hosted on Vercel + Neon)
 - Email signup for new posts via Buttondown
-- Analytics with Umami self hosted
-- Share buttons for posts
-- Series box at the top of posts that belong to a series
-- Social preview image (og:image) per page with title and series, made at build time (`src/pages/og/`)
+- Analytics with Umami
 - Basic SEO stuff
 
 ## Built with
 
-- Astro v5 + Starlight
-- Starlight Blog v0.25.2
-- Tailwind CSS (not fully)
+- Astro v7 + Starlight
+- Starlight Blog v0.31.0
+- Tailwind CSS
 - Neon DB (PostgreSQL serverless) + Prisma
 - Umami Analytics
 - Waline Comments

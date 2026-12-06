@@ -80,7 +80,7 @@ export default defineConfig({
       expressiveCode: expressiveCodeConfig,
       plugins: [
         starlightLinksValidator({
-          exclude: ["/blog", "/blog/tags/*", "/blog/authors/*"],
+          exclude: ["/blog", "/blog/tags/*", "/blog/authors/*", "/buyakhala/"], // buyakhala: separate private site
           errorOnRelativeLinks: false,
           errorOnInvalidHashes: false,
         }),
