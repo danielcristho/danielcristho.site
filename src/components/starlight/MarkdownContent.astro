@@ -12,13 +12,12 @@ const isBlogPost = Astro.url.pathname.startsWith("/blog/");
 <ImageZoom />
 
 <Default {...Astro.props}>
+  {isBlogPost && <Subscribe />}
   {isBlogPost && <SeriesToc />}
   <slot />
 </Default>
 
 <div class="last-updated"><LastUpdated /></div>
-
-{isBlogPost && <Subscribe />}
 
 {
   isBlogPost && (
