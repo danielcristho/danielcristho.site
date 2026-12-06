@@ -58,9 +58,15 @@ importers:
       astro-compress:
         specifier: ^2.2.7
         version: 2.3.9(@types/node@25.0.3)(@vercel/functions@3.4.4)(jiti@1.21.7)(rollup@4.60.2)(typescript@5.9.3)(yaml@2.8.3)
+      astro-og-canvas:
+        specifier: 0.13.3
+        version: 0.13.3(astro@6.1.9(@types/node@25.0.3)(@vercel/functions@3.4.4)(jiti@1.21.7)(lightningcss@1.30.2)(rollup@4.60.2)(terser@5.44.1)(typescript@5.9.3)(yaml@2.8.3))
       astro-robots-txt:
         specifier: ^1.0.0
         version: 1.0.0
+      canvaskit-wasm:
+        specifier: ^0.42.0
+        version: 0.42.0
       hastscript:
         specifier: ^9.0.1
         version: 9.0.1
@@ -1850,6 +1856,9 @@ packages:
   '@webc.site/math@0.1.41':
     resolution: {integrity: sha512-Tev02lqJLaEO+MNMq74lWpzuNZT/8bp2rSSzyDJR/u2ovh1jI3bW5HVveGILVKK+7Owf48KaUG9pd35BNf9mrw==}
 
+  '@webgpu/types@0.1.21':
+    resolution: {integrity: sha512-pUrWq3V5PiSGFLeLxoGqReTZmiiXwY3jRkIG5sLLKjyqNxrwm/04b4nw7LSmGWJcKk59XOM/YRTUwOzo4MMlow==}
+
   abbrev@3.0.1:
     resolution: {integrity: sha512-AO2ac6pjRB3SJmGJo+v5/aK6Omggp6fsLrs6wN9bd35ulu4cCwaAU9+7ZhXjeqHVkaHThLuzH0nZr0YpCDhygg==}
     engines: {node: ^18.17.0 || >=20.5.0}
@@ -1950,6 +1959,11 @@ packages:
     resolution: {integrity: sha512-hUpogGc6DdAd+I7pPXsctyYPRBJDK7Q7d06s4cyP0Vz3OcbziP3FNzN0jZci1BpCvLn9675DvS7B9ctKKX64JQ==}
     peerDependencies:
       astro: ^4.0.0-beta || ^5.0.0-beta || ^3.3.0 || ^6.0.0-beta
+
+  astro-og-canvas@0.13.3:
+    resolution: {integrity: sha512-OenE+M/rrSnrCtniqg5vhq9+047UIjdqgEqbZgk+F3oU6JZ7V1Icmc9DzPN2XHGc/i1m4FH+S4zPotHd3NmB3A==}
+    peerDependencies:
+      astro: ^5.0.0 || ^6.0.0 || ^7.0.0
 
   astro-remote@0.3.4:
     resolution: {integrity: sha512-jL5skNQLA0YBc1R3bVGXyHew3FqGqsT7AgLzWAVeTLzFkwVMUYvs4/lKJSmS7ygcF1GnHnoKG6++8GL9VtWwGQ==}
@@ -2055,6 +2069,9 @@ packages:
 
   caniuse-lite@1.0.30001816:
     resolution: {integrity: sha512-+8Yx7BXCoqk6IF8yTicjfUR6D/ldJzdlsodlEOiOSPmhK844WIgk67/zIQaGAOxNkZyyvBlrRFnLvqKIoqbAFw==}
+
+  canvaskit-wasm@0.42.0:
+    resolution: {integrity: sha512-N3ikotmzYwDVAcpQKDMptBT2P5pIEWS9ywdmrQA2awwaMF9cxKEFuxZZHv9ay1Em9kDjxDsPtwUzDm1uNj136g==}
 
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
@@ -2339,6 +2356,10 @@ packages:
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
+
+  entities@9.0.0:
+    resolution: {integrity: sha512-oJFNDJg3kTPwAD1cNn2+WmUq4wFoo09npc3Ydf1D7ED4smRiWrsKnaLxykrTWgyGEcusc87P5dxlAleol9kpkg==}
+    engines: {node: '>=20.19.0'}
 
   environment@1.1.0:
     resolution: {integrity: sha512-xUtoPkMggbz0MPyPiIWr1Kp4aeWJjDZ6SMvURhimjdZgsRuDplF5/s9hcgGhyXMhs+6vpnuoiZ2kFiu3FMnS8Q==}
@@ -6065,6 +6086,8 @@ snapshots:
 
   '@webc.site/math@0.1.41': {}
 
+  '@webgpu/types@0.1.21': {}
+
   abbrev@3.0.1: {}
 
   acorn-import-attributes@1.9.5(acorn@8.16.0):
@@ -6204,6 +6227,13 @@ snapshots:
     dependencies:
       astro: 6.1.9(@types/node@25.0.3)(@vercel/functions@3.4.4)(jiti@1.21.7)(lightningcss@1.30.2)(rollup@4.60.2)(terser@5.44.1)(typescript@5.9.3)(yaml@2.8.3)
       rehype-expressive-code: 0.41.7
+
+  astro-og-canvas@0.13.3(astro@6.1.9(@types/node@25.0.3)(@vercel/functions@3.4.4)(jiti@1.21.7)(lightningcss@1.30.2)(rollup@4.60.2)(terser@5.44.1)(typescript@5.9.3)(yaml@2.8.3)):
+    dependencies:
+      astro: 6.1.9(@types/node@25.0.3)(@vercel/functions@3.4.4)(jiti@1.21.7)(lightningcss@1.30.2)(rollup@4.60.2)(terser@5.44.1)(typescript@5.9.3)(yaml@2.8.3)
+      canvaskit-wasm: 0.42.0
+      deterministic-object-hash: 2.0.2
+      entities: 9.0.0
 
   astro-remote@0.3.4:
     dependencies:
@@ -6506,6 +6536,10 @@ snapshots:
 
   caniuse-lite@1.0.30001816: {}
 
+  canvaskit-wasm@0.42.0:
+    dependencies:
+      '@webgpu/types': 0.1.21
+
   ccount@2.0.1: {}
 
   chalk@5.6.2: {}
@@ -6741,6 +6775,8 @@ snapshots:
   entities@6.0.1: {}
 
   entities@7.0.1: {}
+
+  entities@9.0.0: {}
 
   environment@1.1.0: {}
 
