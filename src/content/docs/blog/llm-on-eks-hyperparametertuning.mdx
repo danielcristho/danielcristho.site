@@ -47,7 +47,7 @@ W' = W + (alpha / r) * B * A
 - **`lora_alpha`** scales the update. With `r=16` and `alpha=32`, the update is multiplied by 2.
 - **`learning_rate`** is how big each training step is. LoRA is not special here, but the right value depends on `r` and `alpha`.
 
-Only `A` and `B` are trained, so the trainable weights are a small part of the model, and the training fits on one T4 GPU. These three settings are what Ray Tune searches in this post. We use the [PEFT](https://huggingface.co/docs/peft) library from Hugging Face for LoRA [(Hugging Face, n.d.)](#references).
+Only `A` and `B` are trained, so the trainable weights are a small part of the model, and the training fits on one T4 GPU. These three settings are what Ray Tune searches in this post. We use the [PEFT](https://huggingface.co/docs/peft) library from Hugging Face for LoRA [(Hugging Face Docs)](#references).
 
 ## What We Want to Find Out
 
@@ -340,7 +340,7 @@ Next steps:
 ## References
 
 - Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. (2022). [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685). ICLR 2022.
-- Hugging Face. (n.d.). [PEFT: Parameter-Efficient Fine-Tuning](https://huggingface.co/docs/peft). Documentation.
+- [Hugging Face Docs: PEFT: Parameter-Efficient Fine-Tuning](https://huggingface.co/docs/peft)
 - Li, L., Jamieson, K., Rostamizadeh, A., Gonina, E., Ben-tzur, J., Hardt, M., Recht, B., and Talwalkar, A. (2020). [A System for Massively Parallel Hyperparameter Tuning](https://arxiv.org/abs/1810.05934). MLSys 2020.
 - Liaw, R., Liang, E., Nishihara, R., Moritz, P., Gonzalez, J. E., and Stoica, I. (2018). [Tune: A Research Platform for Distributed Model Selection and Training](https://arxiv.org/abs/1807.05118). arXiv:1807.05118.
 - Lin, J., Tang, J., Tang, H., Yang, S., Chen, W.-M., Wang, W.-C., Xiao, G., Dang, X., Gan, C., and Han, S. (2024). [AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978). MLSys 2024.
