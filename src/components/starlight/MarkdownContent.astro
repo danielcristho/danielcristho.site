@@ -3,6 +3,7 @@ import Default from "starlight-blog/overrides/MarkdownContent.astro";
 import Waline from "../Waline.astro";
 import SeriesToc from "../SeriesToc.astro";
 import Subscribe from "../Subscribe.astro";
+import LastUpdated from "@astrojs/starlight/components/LastUpdated.astro";
 import ImageZoom from "starlight-image-zoom/components/ImageZoom.astro";
 
 const isBlogPost = Astro.url.pathname.startsWith("/blog/");
@@ -15,6 +16,8 @@ const isBlogPost = Astro.url.pathname.startsWith("/blog/");
   <slot />
 </Default>
 
+<div class="last-updated"><LastUpdated /></div>
+
 {isBlogPost && <Subscribe />}
 
 {
@@ -24,6 +27,18 @@ const isBlogPost = Astro.url.pathname.startsWith("/blog/");
     </div>
   )
 }
+
+<style>
+  .last-updated {
+    margin-top: 2rem;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-3);
+  }
+
+  .last-updated:empty {
+    display: none;
+  }
+</style>
 
 <script>
   document

@@ -1,6 +1,5 @@
 ---
 import Pagination from "@astrojs/starlight/components/Pagination.astro";
-import LastUpdated from "@astrojs/starlight/components/LastUpdated.astro";
 import { tilTopic } from "../utils/til";
 
 const { id } = Astro.locals.starlightRoute;
@@ -32,8 +31,6 @@ const topic = isNote ? tilTopic(id) : undefined;
     </div>
   )
 }
-
-<div class="last-updated"><LastUpdated /></div>
 
 {
   /* dark mode only, three streaks on staggered delays so one crosses the sky
@@ -72,16 +69,6 @@ const topic = isNote ? tilTopic(id) : undefined;
 </footer>
 
 <style>
-  .last-updated {
-    margin-top: 3rem;
-    font-size: var(--sl-text-sm);
-    color: var(--sl-color-gray-3);
-  }
-
-  .last-updated:empty {
-    display: none;
-  }
-
   .shooting-stars {
     display: none;
   }
