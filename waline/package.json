@@ -1,9 +1,8 @@
 {
   "name": "danielcristho.site/waline",
   "private": true,
-  "engines": { "node": "22.x" },
-  "packageManager": "pnpm@10.29.3",
+  "engines": { "node": "26.x" },
   "dependencies": {
-    "@waline/vercel": "latest"
+    "@waline/vercel": "1.43.9"
   }
 }

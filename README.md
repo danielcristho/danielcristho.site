@@ -13,7 +13,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 ## What's included
 
 - Blog with MDX support
-- Comments via Giscus
+- Comments and reactions via Waline (self-hosted on Vercel + Neon)
 - Analytics with Umami self hosted
 - Share buttons for posts
 - Series box at the top of posts that belong to a series
@@ -26,7 +26,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 - Tailwind CSS (not fully)
 - Neon DB (PostgreSQL serverless) + Prisma
 - Umami Analytics
-- Giscus Comments
+- Waline Comments
 
 ## Analytics API
 
@@ -50,7 +50,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 │   ├── components/
 │   │   ├── FloatingImages.astro    # Hero photos
 │   │   ├── Footer.astro            # Footer, back to top, shooting stars
-│   │   ├── Giscus.astro            # Comment system
+│   │   ├── Waline.astro            # Comments and reactions, lazy loaded
 │   │   ├── Head.astro              # HTML head, analytics, font preloads
 │   │   ├── Header.astro            # Nav bar
 │   │   ├── Logo.astro              # Inlines public/logo/favicon.svg, animates it
@@ -58,7 +58,7 @@ pnpm create astro@latest -- --template danielcristho/danielcristho.site
 │   │   ├── SeriesToc.astro         # Series box for posts with a series field
 │   │   ├── ShareButtons.astro      # Social share buttons
 │   │   ├── SocialIcons.astro       # Social media icons
-│   │   ├── SubscribeLinks.astro    # Feed and newsletter links
+│   │   ├── Subscribe.astro         # Email signup (Buttondown)
 │   │   ├── TableOfContents.astro   # TOC component
 │   │   ├── TilGraph.astro          # Tag graph and constellation mode
 │   │   ├── TilList.astro           # TIL note list
