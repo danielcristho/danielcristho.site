@@ -3,7 +3,7 @@ title: "LLM on EKS: Scaling with Ray & Karpenter"
 series: "LLM on EKS"
 date: 2026-07-10
 description: Serve Large Language Model on Elastic Kubernetes Service using Virtual Large Language Model with Ray and Karpenter for autoscaling.
-excerpt: It's been two months since I deployed my first LLM on Amazon EKS. Now it's time to take the next step—scaling beyond a single GPU using Ray and Karpenter
+excerpt: It's been two months since I deployed my first LLM on Amazon EKS. Now it's time to take the next step and scale beyond a single GPU using Ray and Karpenter
 tags:
   - AWS
   - Kubernetes
@@ -43,9 +43,9 @@ Kubernetes can certainly scale pods, but serving LLMs comes with a few extra cha
 
 [Ray](https://github.com/ray-project/ray) is built for distirubuted AI workloads, making it natural fit here. I mainly chose it because:
 
-- **Distributed inference** — spreads requests across multiple workers instead of relying on a single replica.
-- **Built-in autoscaler** — adjusts the number of Ray workers based on workload.
-- **Kubernetes-native** — integrates nicely with EKS through [KubeRay: Ray on Kubernetes](https://github.com/ray-project/kuberay).
+- **Distributed inference.** Spreads requests across multiple workers instead of relying on a single replica.
+- **Built-in autoscaler.** Adjusts the number of Ray workers based on workload.
+- **Kubernetes-native.** Integrates nicely with EKS through [KubeRay: Ray on Kubernetes](https://github.com/ray-project/kuberay).
 
 Rather than treating each pod as an isolated deployment, Ray lets them work together as a single inference cluster.
 
@@ -55,9 +55,9 @@ Ray can create additional worker pods, but it can't provision GPU nodes on its o
 
 That's where [Karpenter](https://github.com/aws/karpenter-provider-aws) comes in:
 
-- **Provision nodes on demand** — launches new GPU instances when the cluster runs out of capacity.
-- **No fixed node groups** — avoids keeping idle GPU instances running all day.
-- **Scale back down** — automatically removes unused nodes to reduce infrastructure costs.
+- **Provision nodes on demand.** Launches new GPU instances when the cluster runs out of capacity.
+- **No fixed node groups.** Avoids keeping idle GPU instances running all day.
+- **Scale back down.** Automatically removes unused nodes to reduce infrastructure costs.
 
 Together, [Ray](https://github.com/ray-project/ray) and [Karpenter](https://github.com/aws/karpenter-provider-aws) solve different parts of the scaling problem. Ray decides _when_ more workers are needed, while Karpenter makes sure there's actually somewhere for those workers to run.
 
@@ -87,7 +87,7 @@ We'll reuse most of the infrastructure from the previous post. This time, we're 
 - **Karpenter** - provisions GPU nodes on demand.
 - **vLLM** - serves the LLM through an OpenAI-compatible API.
 - **Meta Llama 3.1** - the language model used for inference.
-- **NVIDIA Device Plugin** — exposes GPU resources so workloads like vLLM can request and use NVIDIA GPUs.
+- **NVIDIA Device Plugin.** Exposes GPU resources so workloads like vLLM can request and use NVIDIA GPUs.
 
 You can see the stack below.
 
@@ -163,7 +163,7 @@ self.karpenter_controller_role = iam.Role(
 )
 
 # Karpenter talks to the K8s API server as this IAM role, same as `aws eks get-token` does,
-# not through its pod's ServiceAccount token — so it also needs an aws-auth mapping.
+# not through its pod's ServiceAccount token, so it also needs an aws-auth mapping.
 self.cluster.aws_auth.add_role_mapping(self.karpenter_controller_role, groups=["system:masters"])
 ```
 
@@ -177,7 +177,7 @@ for subnet in self.vpc.private_subnets:
 A few things worth noting:
 
 - IRSA alone isn't enough for the controller, it also needs the `aws-auth` role mapping, otherwise it gets stuck on "the server has asked for the client to provide credentials"
-- the cluster's security group is passed to the Karpenter stack by ID instead of by tag — `Tags.of(cluster.cluster_security_group)` is a silent no-op in CDK since it's an imported reference, not a resource this stack owns
+- the cluster's security group is passed to the Karpenter stack by ID instead of by tag. `Tags.of(cluster.cluster_security_group)` is a silent no-op in CDK since it's an imported reference, not a resource this stack owns
 - `karpenter_node_role` also gets a matching `aws-auth` mapping (`system:bootstrappers` / `system:nodes`), same as any other node group's role
 
 :::note
@@ -499,7 +499,7 @@ kuberay-operator-...         1/1    Running   0          5m
 vllm-raycluster-...-head     2/2    Running   0          3m
 ```
 
-No worker pod yet, `RayService` was deployed with `replicas: 0`. This is also where things stopped being straightforward. On paper the head comes up, Serve builds the `vllm` app, and you're done — in practice it took five redeploys to get there, none of them infrastructure problems, all of them Ray Serve / Helm gotchas that only show up once something actually tries to run:
+No worker pod yet, `RayService` was deployed with `replicas: 0`. This is also where things stopped being straightforward. On paper the head comes up, Serve builds the `vllm` app, and you're done. In practice it took five redeploys to get there. None of them were infrastructure problems. All of them were Ray Serve / Helm gotchas that only show up once something actually tries to run:
 
 ```bash
 $ kubectl get rayservice vllm -n kuberay
@@ -517,13 +517,13 @@ kubectl run -n kuberay checkstatus --image=curlimages/curl:8.10.1 --restart=Neve
 
 :::note[What that turned up, in the order they surfaced:]
 
-- **`working_dir: /serve-scripts` rejected.** Ray Serve's `runtime_env.working_dir` only accepts remote URIs (`file://`, `s3://`, …), not a bare local path — even though that's exactly where the ConfigMap mounts the script. Fix: drop `working_dir` entirely, set `PYTHONPATH: /serve-scripts` under `runtime_env.env_vars` instead, so `import_path: serve_vllm:build_app` still resolves.
-- **`num_replicas` + `autoscaling_config` together.** Ray Serve won't accept a fixed replica count alongside an autoscaling config — drop `num_replicas`, autoscaling owns replica count now.
-- **KubeRay caches `serveConfigV2` by its own text, not by what's mounted.** Editing `serve_vllm.py` alone (the ConfigMap) didn't get picked up — operator logs showed `"shouldUpdate": false, reason: "Current V2 Serve config matches cached Serve config."` on every reconcile. It only re-submits when the YAML string itself changes. Fix: fold a hash of the script into an (unused) arg in `args:`, so any script edit changes the YAML and busts the cache automatically.
-- **The NVIDIA device plugin never scheduled at all.** With the app finally `RUNNING`, the GPU worker pod sat `Pending` — `Insufficient nvidia.com/gpu`. The `nvidia-device-plugin` Helm chart ships a default `nodeAffinity` requiring an NFD/GPU-Operator label (`nvidia.com/gpu.present`, among others) that nothing in this cluster sets, so it never matched our Karpenter-provisioned node. Passing `affinity: {}` to override it turned out to be a no-op (Helm doesn't let an empty map clear a chart's default nested value) — the actual fix was adding `nvidia.com/gpu.present` and `nvidia.com/mps.capable` labels directly on the Karpenter GPU `NodePool`'s node template.
+- **`working_dir: /serve-scripts` rejected.** Ray Serve's `runtime_env.working_dir` only accepts remote URIs (`file://`, `s3://`, …), not a bare local path, even though that's exactly where the ConfigMap mounts the script. Fix: drop `working_dir` entirely, set `PYTHONPATH: /serve-scripts` under `runtime_env.env_vars` instead, so `import_path: serve_vllm:build_app` still resolves.
+- **`num_replicas` + `autoscaling_config` together.** Ray Serve won't accept a fixed replica count alongside an autoscaling config. Drop `num_replicas`, autoscaling owns replica count now.
+- **KubeRay caches `serveConfigV2` by its own text, not by what's mounted.** Editing `serve_vllm.py` alone (the ConfigMap) didn't get picked up. Operator logs showed `"shouldUpdate": false, reason: "Current V2 Serve config matches cached Serve config."` on every reconcile. It only re-submits when the YAML string itself changes. Fix: fold a hash of the script into an (unused) arg in `args:`, so any script edit changes the YAML and busts the cache automatically.
+- **The NVIDIA device plugin never scheduled at all.** With the app finally `RUNNING`, the GPU worker pod sat `Pending` with `Insufficient nvidia.com/gpu`. The `nvidia-device-plugin` Helm chart ships a default `nodeAffinity` requiring an NFD/GPU-Operator label (`nvidia.com/gpu.present`, among others) that nothing in this cluster sets, so it never matched our Karpenter-provisioned node. Passing `affinity: {}` to override it turned out to be a no-op (Helm doesn't let an empty map clear a chart's default nested value). The actual fix was adding `nvidia.com/gpu.present` and `nvidia.com/mps.capable` labels directly on the Karpenter GPU `NodePool`'s node template.
   :::
 
-None of this was visible from `kubectl get pods` — the head and worker pods looked healthy the entire time. The only way to see any of it was polling `/api/serve/applications/` directly.
+None of this was visible from `kubectl get pods`. The head and worker pods looked healthy the entire time. The only way to see any of it was polling `/api/serve/applications/` directly.
 
 Once all of the above landed, a fresh `cdk deploy eks-stack` finally gets a clean result:
 
@@ -572,7 +572,7 @@ Run `cdk destroy --all` when you're done. Karpenter-provisioned nodes aren't tra
 
 ## Inference
 
-Nothing fancy here yet — just a couple of plain `curl` requests straight to the NLB, one replica, one request at a time. The point right now is just proving the whole chain (NLB → Ray Serve → vLLM → GPU worker) actually answers. Scaling multiple replicas under concurrent load is its own section further down.
+Nothing fancy here yet, just a couple of plain `curl` requests straight to the NLB, one replica, one request at a time. The point right now is just proving the whole chain (NLB → Ray Serve → vLLM → GPU worker) actually answers. Scaling multiple replicas under concurrent load is its own section further down.
 
 Grab the NLB endpoint:
 
@@ -600,10 +600,10 @@ curl http://<nlb-endpoint>/v1/chat/completions \
   }'
 ```
 
-`/v1/models` only reads `model_config`, but `/v1/chat/completions` builds vLLM's `OpenAIServingChat` on first use — and that's where it broke, twice, both API changes in this vLLM version that nothing catches until a real chat request hits it:
+`/v1/models` only reads `model_config`, but `/v1/chat/completions` builds vLLM's `OpenAIServingChat` on first use. That's where it broke, twice. Both were API changes in this vLLM version that nothing catches until a real chat request hits it:
 
-- `AsyncEngineArgs(worker_use_ray=False)` — `worker_use_ray` no longer exists; dropped it (single GPU, vLLM was never going to spin up its own Ray workers anyway).
-- `OpenAIServingChat(..., served_model_names=[...])` — that argument's gone too, replaced by a required `OpenAIServingModels` object built from a `BaseModelPath`.
+- `AsyncEngineArgs(worker_use_ray=False)`: `worker_use_ray` no longer exists, so I dropped it (single GPU, vLLM was never going to spin up its own Ray workers anyway).
+- `OpenAIServingChat(..., served_model_names=[...])`: that argument's gone too, replaced by a required `OpenAIServingModels` object built from a `BaseModelPath`.
 
 With both fixed, the same request goes through. Time for a slightly more fun prompt than usual:
 
@@ -638,17 +638,17 @@ curl http://<nlb-endpoint>/v1/chat/completions \
 }
 ```
 
-A real round trip — request in, answer out, routed through Ray Serve and served off a GPU node that didn't exist a couple minutes earlier. Worth noting: the reasoning here is actually wrong (it ends up relabeling boxes with labels that were never on any box to begin with, and the trick only ever requires pulling from the "APPLES AND ORANGES" box) — that's the 8B AWQ-quantized model being a bit small for multi-step logic puzzles, not an infra problem. The pipe worked; the model just isn't that smart.
+A real round trip: request in, answer out, routed through Ray Serve and served off a GPU node that didn't exist a couple minutes earlier. Worth noting: the reasoning here is actually wrong (it ends up relabeling boxes with labels that were never on any box to begin with, and the trick only ever requires pulling from the "APPLES AND ORANGES" box). That's the 8B AWQ-quantized model being a bit small for multi-step logic puzzles, not an infra problem. The pipe worked; the model just isn't that smart.
 
 ### Does It Actually Scale?
 
-Same idea as the previous post — a Streamlit chatbot on top of the OpenAI-compatible endpoint, chatting away just fine:
+Same idea as the previous post: a Streamlit chatbot on top of the OpenAI-compatible endpoint, chatting away just fine:
 
 ![Streamlit Chatbot](https://res.cloudinary.com/diunivf9n/image/upload/v1783682909/llma_streamlit1_rxrzga.png)
 
 ![Streamlit Chatbot Story](https://res.cloudinary.com/diunivf9n/image/upload/v1783682435/Screenshot_from_2026-07-10_17-59-41_uzinsk.png)
 
-But that's also exactly why it's the wrong tool for checking whether autoscaling actually works. A chat UI sends one message, waits for the full response, then sends the next — always one request in flight, never more. `target_ongoing_requests: 2` only kicks in once more requests are _in flight simultaneously_ than a single replica can comfortably handle, and no amount of typing quickly into Streamlit will ever produce that. So to actually see the autoscaler react, 8 requests went out at once via `curl` instead of one at a time through the UI:
+But that's also exactly why it's the wrong tool for checking whether autoscaling actually works. A chat UI sends one message, waits for the full response, then sends the next. Always one request in flight, never more. `target_ongoing_requests: 2` only kicks in once more requests are _in flight simultaneously_ than a single replica can comfortably handle, and no amount of typing quickly into Streamlit will ever produce that. So to actually see the autoscaler react, 8 requests went out at once via `curl` instead of one at a time through the UI:
 
 ```bash
 for i in 1 2 3 4 5 6 7 8; do
@@ -670,7 +670,7 @@ req3: 200 32.33s
 req8: 200 32.31s
 ```
 
-Five came back in ~17s — that's `max_ongoing_requests: 5` per replica, so the first five just ran. The other three queued behind them and took almost double, ~32s, waiting for a slot to free up. Meanwhile, this showed up in another terminal:
+Five came back in ~17s. That's `max_ongoing_requests: 5` per replica, so the first five just ran. The other three queued behind them and took almost double, ~32s, waiting for a slot to free up. Meanwhile, this showed up in another terminal:
 
 ```bash
 $ kubectl get pods -n kuberay
@@ -689,38 +689,38 @@ Timing it out end to end, from Ray Serve first asking for a 2nd replica to that 
 
 | Stage                                                     | Time     | Elapsed    |
 | --------------------------------------------------------- | -------- | ---------- |
-| Ray Serve requests a 2nd replica (worker pod `Pending`)   | 11:02:29 | —          |
+| Ray Serve requests a 2nd replica (worker pod `Pending`)   | 11:02:29 | -          |
 | Karpenter's new GPU node `Ready`                          | 11:03:17 | ~48s       |
 | Worker pod container `Running` (scheduled + image pulled) | 11:06:19 | ~3m        |
 | vLLM finishes loading and the 2nd replica goes `RUNNING`  | 11:11:56 | ~5m37s     |
 | **Total, request to serving**                             |          | **~9m27s** |
 
-Provisioning the node itself was the fast part. The two things that actually ate the clock were pulling the ~6GB `rayproject/ray:2.43.0-gpu` image on a brand new node (~3 minutes) and vLLM's own model load + CUDA graph capture (~5.5 minutes) — the same cold-start cost from [Deploy](#deploy), just paid a second time for the second replica. This is roughly the real cost of "scale on demand" here: cheap to provision, ~9-10 minutes before a new GPU replica is actually useful. Fine for a slow ramp in traffic, not something you'd want to lean on for a sudden spike.
+Provisioning the node itself was the fast part. The two things that actually ate the clock were pulling the ~6GB `rayproject/ray:2.43.0-gpu` image on a brand new node (~3 minutes) and vLLM's own model load + CUDA graph capture (~5.5 minutes), the same cold-start cost from [Deploy](#deploy), just paid a second time for the second replica. This is roughly the real cost of "scale on demand" here: cheap to provision, ~9-10 minutes before a new GPU replica is actually useful. Fine for a slow ramp in traffic, not something you'd want to lean on for a sudden spike.
 
-If that ~9m27s ever needed to come down, none of it's Karpenter's fault — the node itself was ready in under a minute. The obvious next levers:
+If that ~9m27s ever needed to come down, none of it's Karpenter's fault. The node itself was ready in under a minute. The obvious next levers:
 
 - **Bake a custom AMI with the image pre-pulled.** Most of the ~3 minutes is `containerd` pulling a ~6GB image on a brand new instance. An AMI built with `rayproject/ray:2.43.0-gpu` already cached (EC2 Image Builder, or just a snapshot) turns that into a no-op.
-- **Skip CUDA graph capture.** `enforce_eager=True` on the `AsyncEngineArgs` trades a bit of per-request latency for skipping the ~37s graph capture step entirely — worth it if replicas come and go often.
-- **Actually seed the S3 model cache.** The `initContainer` from [vLLM Stack](#vllm-stack) is already wired up, it just never got seeded this session — a populated bucket turns the ~37s HuggingFace download into a same-region S3 pull instead.
-- **Keep one warm replica instead of scaling from zero.** `min_replicas: 1` means one GPU node running 24/7 (some idle cost) in exchange for the first request never paying this ~9 minute tax — a reasonable trade if traffic is bursty but rarely fully idle.
+- **Skip CUDA graph capture.** `enforce_eager=True` on the `AsyncEngineArgs` trades a bit of per-request latency for skipping the ~37s graph capture step entirely. Worth it if replicas come and go often.
+- **Actually seed the S3 model cache.** The `initContainer` from [vLLM Stack](#vllm-stack) is already wired up, it just never got seeded this session. A populated bucket turns the ~37s HuggingFace download into a same-region S3 pull instead.
+- **Keep one warm replica instead of scaling from zero.** `min_replicas: 1` means one GPU node running 24/7 (some idle cost) in exchange for the first request never paying this ~9 minute tax. A reasonable trade if traffic is bursty but rarely fully idle.
 
 None of these were worth doing for this post, they only pay off under real, sustained traffic, but they're the obvious next lever if `~9m27s` to scale up ever becomes the actual bottleneck.
 
 ## Conclusion
 
-The opening question was: what happens when a single GPU isn't enough? Now there's an actual answer: Ray Serve notices, KubeRay asks for another node, Karpenter provisions a `g4dn.xlarge`, and ~9 minutes later there's a second replica taking traffic — no capacity sitting around unused, no manual intervention.
+The opening question was: what happens when a single GPU isn't enough? Now there's an actual answer: Ray Serve notices, KubeRay asks for another node, Karpenter provisions a `g4dn.xlarge`, and ~9 minutes later there's a second replica taking traffic, with no capacity sitting around unused, no manual intervention.
 
-That ~9 minutes is also the honest part of this post. Autoscaling GPU inference isn't free of cold starts, it just moves them from "always paid, all day" to "paid once, on demand." Whether that trade is worth it depends entirely on how bursty the traffic actually is — fine for a slow ramp, not something to lean on for a sudden spike.
+That ~9 minutes is also the honest part of this post. Autoscaling GPU inference isn't free of cold starts, it just moves them from "always paid, all day" to "paid once, on demand." Whether that trade is worth it depends entirely on how bursty the traffic actually is. Fine for a slow ramp, not something to lean on for a sudden spike.
 
-The bigger lesson, though, was everywhere in [Deploy](#deploy): almost none of the real bugs were infrastructure problems. CDK deployed cleanly every time. It was Ray Serve config quirks, a Helm chart's assumptions about a cluster we don't run, and vLLM API signatures that moved between versions — all invisible from `kubectl get pods`, all only surfacing once something actually tried to run. Autoscaling on Kubernetes is very achievable; getting there means budgeting time for exactly this kind of debugging, not just writing the YAML.
+The bigger lesson, though, was everywhere in [Deploy](#deploy): almost none of the real bugs were infrastructure problems. CDK deployed cleanly every time. It was Ray Serve config quirks, a Helm chart's assumptions about a cluster we don't run, and vLLM API signatures that moved between versions. All of it was invisible from `kubectl get pods`, all only surfacing once something actually tried to run. Autoscaling on Kubernetes is very achievable; getting there means budgeting time for exactly this kind of debugging, not just writing the YAML.
 
 :::danger[Clean Up Resources]
-Run `cdk destroy --all` when you're done. Karpenter-provisioned nodes aren't tracked by CloudFormation the same way a static node group is — double check `kubectl get nodes` and the EC2 console after destroying to make sure nothing GPU-shaped got left behind.
+Run `cdk destroy --all` when you're done. Karpenter-provisioned nodes aren't tracked by CloudFormation the same way a static node group is. Double check `kubectl get nodes` and the EC2 console after destroying to make sure nothing GPU-shaped got left behind.
 
 ![EC2 Instances remove](https://res.cloudinary.com/diunivf9n/image/upload/v1783683250/b7844d09-a828-4183-a497-286d5e96d10f.png)
 :::
 
-What's next? I'm really excited about [Kubeflow](https://github.com/kubeflow/kubeflow) — let's see what we can do with it.
+What's next? I'm really excited about [Kubeflow](https://github.com/kubeflow/kubeflow). Let's see what we can do with it.
 
 Aight. Thanks for reading this one too, hope you found something useful 🚀
 

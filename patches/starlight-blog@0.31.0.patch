@@ -1,0 +1,36 @@
+diff --git a/dist/components/Cover.astro b/dist/components/Cover.astro
+index bdf1514d5d76b5c4e28f0176c63581c443cae72c..ea3a5078799190debe32d6a8819e515e780d01f9 100644
+--- a/dist/components/Cover.astro
++++ b/dist/components/Cover.astro
+@@ -6,15 +6,16 @@ import type { StarlightBlogEntry } from '../libs/content'
+ 
+ interface Props {
+   alt?: string
++  loading?: 'eager' | 'lazy'
+   cover: NonNullable<StarlightBlogEntry['data']['cover']>
+ }
+ 
+-const { cover, alt = cover.alt } = Astro.props
++const { cover, alt = cover.alt, loading = 'eager' } = Astro.props
+ 
+ const darkImage = 'dark' in cover ? cover.dark : cover.image
+ const lightImage = 'light' in cover ? cover.light : undefined
+ 
+-const commonImageProps = { alt, loading: 'eager' } as const
++const commonImageProps = { alt, loading } as const
+ const commonDarkImageProps = {
+   ...commonImageProps,
+   'class:list': { 'sl-blog-cover-image': true, 'light:sl-hidden': Boolean(lightImage) },
+diff --git a/dist/components/Preview.astro b/dist/components/Preview.astro
+index 6fe7177b527ccced503d8c886ffc7cb36361c535..c3abbf96052458eb8794e250abda831470d17a79 100644
+--- a/dist/components/Preview.astro
++++ b/dist/components/Preview.astro
+@@ -24,7 +24,7 @@ if (!config) throw new Error(`Failed to get blog configuration for entry '${entr
+   <header class="sl-blog-preview-header">
+     <a class="sl-blog-preview-link" href={post.href}>
+       <h2 class="sl-blog-preview-title">{entry.data.title}</h2>
+-      {entry.data.cover && <Cover cover={entry.data.cover} alt="" />}
++      {entry.data.cover && <Cover cover={entry.data.cover} alt="" loading="lazy" />}
+     </a>
+     <Metadata {config} {entry} />
+   </header>

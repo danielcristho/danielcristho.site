@@ -1,2 +1,2 @@
 patchedDependencies:
-  starlight-blog: patches/starlight-blog.patch
+  starlight-blog@0.31.0: patches/starlight-blog@0.31.0.patch
