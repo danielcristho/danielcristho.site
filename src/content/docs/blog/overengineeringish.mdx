@@ -1,0 +1,62 @@
+---
+title: "Overengineering-ish"
+date: 2026-12-11
+excerpt: "A reflection on overengineering, choosing the right tools, and why more complex doesn't mean better."
+description: "A personal reflection on software engineering, Kubernetes, AI, and the importance of knowing when a simpler solution is enough."
+type: blog
+tags:
+  - Personal
+  - Reflection
+  - Software Engineering
+  - AI
+authors:
+  - danielcristho
+cover:
+  alt: Sentani. Evening
+  image: https://res.cloudinary.com/diunivf9n/image/upload/v1796952251/IMG_20201101_001232_jttak3.jpg
+---
+
+<style>{`h1#_top { font-style: italic; }`}</style>
+
+A solution can become more complicated than its problem. That's what _overengineering-ish_ is about.
+
+While working on a small system, I considered adding Server-Sent Events (SSE) to give clients real-time updates. A friend asked whether it was needed.
+
+It wasn't. Real-time updates were not a requirement, and what existed was enough. Adding SSE would mean one more thing to maintain.
+
+SSE itself is fine. It solves a problem that my system didn't have. An answer on Stack Overflow describes over-engineering as "including anything that you don't need and that you don't know you're going to need" [(Bill the Lizard, 2009)](#references). That discussion is more than 15 years old, but it remains relevant today.
+
+## Not Everything Needs Kubernetes
+
+Kubernetes is something I enjoy, and many of my experiments and research projects run on it. Because of that, it is easy for me to pick it by default. But being familiar with a tool is not a reason to use it for every project.
+
+Some projects don't have enough resources for a cluster. Others are small, and maintaining a cluster can take more effort than maintaining an app. In both cases, a simpler deployment is enough.
+
+Microservices are a similar case. One example of over-engineering from Smółka [(2024)](#references) is a two-person team using ten microservices. Splitting a small app into services adds network calls and separate deployments, while one app with clear modules can be enough.
+
+## When AI Makes It Easier
+
+With AI coding assistants, adding complexity takes less effort. Ask for a small feature that fits in one function, and an answer may include extra abstractions, new dependencies, or a multi-agent workflow. Code like that can work, but someone has to maintain it.
+
+Before accepting a suggestion, it helps to ask what each part is for. If AI suggests a message broker, what needs to be asynchronous? If it suggests several agents, would one model call be enough?
+
+Writing code can be delegated to AI. Deciding what a system needs is still our job, tho.
+
+## Knowing When Enough Is Enough
+
+Complexity isn't a problem by itself. Some systems need distributed architectures or extra layers, for example to scale or stay reliable. What matters is knowing the reason for each part.
+
+Smółka [(2024)](#references) compares over-engineering to a pendulum: after working with a messy codebase, it is easy to swing to an opposite extreme.
+
+{/* prettier-ignore */}
+<figure style={{ margin: "2.5rem 0", textAlign: "center" }}>
+  <blockquote style={{ border: "none", padding: 0, margin: "0 auto", maxWidth: "34rem", fontSize: "clamp(1.3rem, 4vw, 1.75rem)", fontWeight: 800, lineHeight: 1.3, textTransform: "uppercase", textWrap: "balance", color: "var(--sl-color-white)" }}>“If you have seen the extremes, at least you know to aim somewhere in the middle.”</blockquote>
+  <figcaption style={{ marginTop: "0.75rem", fontSize: "1.1rem", fontStyle: "italic", color: "var(--sl-color-text-accent)" }}>- <a href="https://threedots.tech/post/the-over-engineering-pendulum/" style={{ color: "inherit", textDecoration: "none" }}>Miłosz Smółka</a></figcaption>
+</figure>
+
+For SSE, there was no good reason, so leaving it out was a better decision.
+
+## References
+
+- Bill the Lizard. (2009, June 16). [Answer to "What is 'over-engineering' as applied to software?"](https://stackoverflow.com/questions/1001120/what-is-over-engineering-as-applied-to-software#1001150). Stack Overflow.
+- Smółka, M. (2024, December 17). [The Over-Engineering Pendulum](https://threedots.tech/post/the-over-engineering-pendulum/). Three Dots Labs.
