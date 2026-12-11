@@ -18,9 +18,9 @@ cover:
 
 <style>{`h1#_top { font-style: italic; }`}</style>
 
-A solution can become more complicated than its problem. That's what _overengineering-ish_ is about.
+Have you ever heard of _overengineering-ish_? A solution can become more complicated than its problem. That's what _overengineering-ish_ is about.
 
-While working on a small system, I considered adding Server-Sent Events (SSE) to give clients real-time updates. A friend asked whether it was needed.
+Let me start with a story. While developing our project, I considered adding Server-Sent Events (SSE) to give our users real-time updates. A friend asked whether it was needed.
 
 It wasn't. Real-time updates were not a requirement, and what existed was enough. Adding SSE would mean one more thing to maintain.
 
@@ -36,11 +36,13 @@ Microservices are a similar case. One example of over-engineering from Smółka 
 
 ## When AI Makes It Easier
 
-With AI coding assistants, adding complexity takes less effort. Ask for a small feature that fits in one function, and an answer may include extra abstractions, new dependencies, or a multi-agent workflow. Code like that can work, but someone has to maintain it.
+With today's AI coding assistants, adding complexity takes less effort. Ask for a small feature that fits in one function, and an answer may include extra abstractions, new dependencies, or a multi-agent workflow. Code like that can work, but someone has to maintain it.
 
-Before accepting a suggestion, it helps to ask what each part is for. If AI suggests a message broker, what needs to be asynchronous? If it suggests several agents, would one model call be enough?
+You can't leave everything to AI. When it makes a decision or changes something, ask why. Why this approach? Why is that part needed? Start with _why_ for everything it creates.
 
-Writing code can be delegated to AI. Deciding what a system needs is still our job, tho.
+If AI suggests a message broker, what needs to be asynchronous? If it suggests several agents, would one model call be enough?
+
+Writing code can be delegated to AI. Deciding what a system needs is still our job, though.
 
 ## Knowing When Enough Is Enough
 
