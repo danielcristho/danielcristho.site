@@ -1,0 +1,142 @@
+---
+title: "Lambda Functions vs. MicroVMs: The Good, the Bad, and the Trade-offs"
+series: "Lambda MicroVMs"
+date: 2026-12-14
+description: A benchmark of AWS Lambda Functions and Lambda MicroVMs in Go, covering cold starts, warm latency, concurrency, DynamoDB, and idle behavior.
+excerpt: Lambda MicroVMs are not a faster Lambda. A benchmark shows where each option fits.
+tags:
+  - AWS
+  - Lambda
+  - MicroVMs
+  - Series
+authors:
+  - danielcristho
+cover:
+  alt: Cover image
+  image: https://res.cloudinary.com/diunivf9n/image/upload/v1797604402/gopher-lambda-cover_mbykr4.png
+---
+
+Have you heard of AWS Lambda? Lambda runs code without a server to manage, and AWS bills per millisecond of use. In June 2026, AWS [launched Lambda MicroVMs](https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/), a new option built on [Firecracker](https://github.com/firecracker-microvm/firecracker). Each MicroVM gets a dedicated VM and an HTTPS endpoint. A MicroVM can suspend and resume with its memory intact.
+
+A series of posts about Lambda MicroVMs starts here. Part one compares Lambda Functions and MicroVMs through a benchmark: cold start, warm latency, concurrency, DynamoDB access, and idle behavior. The goal is not to pick a winner, but to show when each option fits.
+
+## TL;DR
+
+- **Cold start:** Function 195 ms, MicroVM 1.4 s.
+- **Warm:** MicroVM 3.7 ms, Function 17 ms at p50.
+- **Concurrency:** one MicroVM matches Lambda up to 10 concurrent requests and returns HTTP 429 at 50 or more. Lambda scales out.
+- **Idle:** a Function lost its state by 15 minutes. A MicroVM kept it and resumed in about 550 ms.
+- **Cost:** a running 2 GB MicroVM costs about $0.13 per hour. An idle Function costs nothing.
+
+## What is a Lambda MicroVM?
+
+A Lambda Function runs a handler: Lambda calls it with an event and decides when to create or remove environments. A Lambda MicroVM runs a server: a Firecracker VM with a container inside, a dedicated HTTPS endpoint, and a lifetime of up to 8 hours.
+
+![MicroVM lifecycle](https://res.cloudinary.com/diunivf9n/image/upload/v1797088629/microvm-lifecycle_bchiv0.webp)
+
+Lambda builds a MicroVM image from a zip in S3 with a Dockerfile inside. During the build, Lambda starts the app, waits for a `/ready` hook to return 200, and takes a snapshot of memory and disk. `RunMicrovm` restores that snapshot, so init code does not run again. Clients call the endpoint with a token from `CreateMicrovmAuthToken`.
+
+An idle policy can suspend a MicroVM after a period with no inbound traffic. Suspend saves memory and disk; the next request restores both, with variables and processes as they were. Compute charges stop during suspend, and snapshot read and write charges apply.
+
+|             | Lambda Function              | Lambda MicroVM                     |
+| ----------- | ---------------------------- | ---------------------------------- |
+| What runs   | A handler, called per event  | A server process inside a VM       |
+| Start       | Cold start runs init code    | Restore from a snapshot            |
+| Scaling     | Lambda adds environments     | Your code calls `RunMicrovm`       |
+| Entry point | Invoke API and event sources | HTTPS endpoint with a token        |
+| When idle   | Environment can disappear    | Suspends with memory intact        |
+| Billing     | Requests and duration        | vCPU and memory time while running |
+
+Each row shows up in the results below.
+
+## Benchmark setup
+
+![Benchmark architecture](https://res.cloudinary.com/diunivf9n/image/upload/v1797088487/lambda-benchmark-archi_k6ooyg.webp)
+
+Both sides run the same Go code on ARM64 with 2 GB of memory in us-east-1. The Function uses the `provided.al2023` runtime. The MicroVM runs the code as an HTTP server, with a 2 GB size that starts at 1 vCPU and can burst to 4.
+
+The workload hashes a string with SHA-256 in a loop: 1,000 rounds for a light request, up to 5 million for a heavy one. A second variant adds a DynamoDB `GetItem` and `UpdateItem` on the AWS `ProductCatalog` sample table.
+
+A t4g.nano EC2 instance in the same region sends all requests. The first runs came from a laptop in Indonesia, where 275 ms of network round trip hid every difference. The client sends 8 requests per second to stay under the MicroVM request quota.
+
+A cold Function start comes from changing its configuration, which forces a new environment. A cold MicroVM start is a new `RunMicrovm` call, timed until the first successful response.
+
+## Results
+
+### Cold start
+
+![Cold start](https://res.cloudinary.com/diunivf9n/image/upload/v1797603357/cold-start_jmr5qa.png)
+
+A Function cold start took 195 ms at p50, with about 55 ms of init. A new MicroVM took 1.4 s from `RunMicrovm` to its first response. About 140 ms of that went to the API call; the rest was waiting for the endpoint to accept traffic.
+
+A snapshot skips init code, but a MicroVM still needs a VM placed and an endpoint wired. For a request that arrives with no warm capacity, a Function answers first.
+
+### Warm requests
+
+With a light workload (under 1 ms of compute), a warm MicroVM answered in 3.7 ms at p50 and 4.7 ms at p95. A warm Function took 17 ms and 27 ms. A Function request goes through the Invoke API; a MicroVM request goes to a server over HTTPS. Once both are warm, the MicroVM path has less in front of the code.
+
+### Concurrency
+
+![Concurrency](https://res.cloudinary.com/diunivf9n/image/upload/v1797603357/concurrency_xvouwx.png)
+
+Each request here ran about 20 ms of SHA-256 work. One MicroVM beat Lambda at 1 concurrent request (19 ms p95 against 44 ms) and matched it at 10. At 25, MicroVM p95 doubled to 99 ms. At 50 and 100, one MicroVM rejected 20% and 60% of requests with HTTP 429.
+
+Lambda stayed between 43 and 54 ms up to 100, because it adds environments. A MicroVM is one VM; serving more traffic means more `RunMicrovm` calls and a router in front.
+
+### DynamoDB
+
+![DynamoDB](https://res.cloudinary.com/diunivf9n/image/upload/v1797603357/dynamodb_bxllpe.png)
+
+The chart shows time spent inside the DynamoDB calls. On the first request, the calls took 89 ms on a Function and 489 ms on a MicroVM. Warm calls took 6 ms and 5 ms.
+
+The first call opens a TLS connection and loads credentials. On a MicroVM, both happen after restore, because neither can live in the snapshot. End to end, a first request with DynamoDB took 307 ms on a Function and 2.0 s on a MicroVM. Warm requests took 24 ms and 9 ms.
+
+### Idle
+
+![First request after idle](https://res.cloudinary.com/diunivf9n/image/upload/v1797603358/idle_iyiy95.png)
+
+Each test stored a value in memory, waited, and sent one more request. The Function kept its environment after 1 and 5 minutes. After 15 and 30 minutes, the value was gone and the request paid a cold start.
+
+Each MicroVM was suspended with `SuspendMicrovm` before the wait. Every request after idle took 540 to 560 ms, resume included, and the value was still there at 30 minutes.
+
+![Idle cost](https://res.cloudinary.com/diunivf9n/image/upload/v1797603358/idle-cost_qhwmmi.png)
+
+A running 2 GB MicroVM costs about 0.21 cents per minute. One suspend and resume costs about 1 cent in snapshot charges. Suspend pays off when a MicroVM sits idle for more than about 5 minutes.
+
+## Surprises
+
+**`RunMicrovm` returns before the endpoint is ready.** The API call took about 140 ms, but requests failed for another second. The client has to retry until the first 200.
+
+**One MicroVM has a request quota.** Without pacing, a single MicroVM returned HTTP 429. The 429 errors in the concurrency results come from that limit. The higher p95 before that point comes from one vCPU doing all the hashing.
+
+**Every MicroVM starts with the same memory.** The app creates a random ID at startup to detect lost state. Because the ID lives in the snapshot, every MicroVM from one image had the same ID. A `/run` hook replaces it after restore, and AWS docs say traffic starts after `/run` returns. Even so, in 2 of 20 idle trials, the first request returned the snapshot ID and the request after resume returned a new one, which looked like lost state. The cause is not clear. Both trials shared the snapshot ID, so the chart counts them as kept. Anything random in memory, such as seeds, tokens, or UUIDs, needs a new value in `/run`.
+
+## Conclusion
+
+| Pick            | When                                                                                   |
+| --------------- | -------------------------------------------------------------------------------------- |
+| Lambda Function | Short requests, spiky traffic, event sources such as S3 or SQS, no state between calls |
+| Lambda MicroVM  | Long sessions, state in memory across idle time, a real server, isolation per user     |
+
+A MicroVM is not a faster Function. It loses on cold start and on scale-out, and it wins on warm latency and on keeping state. Scaling it means more `RunMicrovm` calls and a router, which Lambda Functions handle for you.
+
+On cost, a running 2 GB MicroVM costs about $0.13 per hour whether it serves traffic or not. Suspend stops compute charges, and pays off after about 5 minutes of idle time. An idle Function costs nothing. The whole benchmark, including every rerun, cost $1.21.
+
+Next: a GitHub Actions runner on MicroVMs, one VM per job.
+
+Aight, that’s all. Thanks for reading this post. This is the beginning of the Lambda MicroVMs series.
+
+## References
+
+- [AWS Compute Blog: Announcing Lambda MicroVMs: serverless compute environments with VM-level isolation and near-instant startup](https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/)
+- [AWS Docs: Running and using MicroVMs](https://docs.aws.amazon.com/lambda/latest/dg/microvms-launching.html)
+- [AWS Docs: Understanding the Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html)
+- [AWS Docs: Lambda quotas](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html)
+- [AWS: AWS Lambda Pricing](https://aws.amazon.com/lambda/pricing/)
+- [Firecracker](https://firecracker-microvm.github.io/)
+- [Go gopher by Renee French (CC BY 4.0)](https://go.dev/blog/gopher)
+- [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/)
+
+:::tip[Source Code]
+Wanna see the full code? See the repo here: [danielcristho/lambda-microvms/functions-microvms-benchmarking](https://github.com/danielcristho/lambda-microvms/tree/main/functions-microvms-benchmarking)
+:::
