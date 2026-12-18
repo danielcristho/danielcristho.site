@@ -2,8 +2,8 @@
 title: "Lambda Functions vs. MicroVMs: The Good, the Bad, and the Trade-offs"
 series: "Lambda MicroVMs"
 date: 2026-12-14
-description: A benchmark of AWS Lambda Functions and Lambda MicroVMs in Go, covering cold starts, warm latency, concurrency, DynamoDB, and idle behavior.
-excerpt: Lambda MicroVMs are not a faster Lambda. A benchmark shows where each option fits.
+description: Benchmark of AWS Lambda Functions and Lambda MicroVMs in Go, covering cold start, warm latency, concurrency, DynamoDB access, and idle cost.
+excerpt: Lambda MicroVMs run a server inside a Firecracker VM and can suspend with memory intact. A Go benchmark on ARM64 compares MicroVMs with Lambda Functions on cold start, warm latency, concurrency, DynamoDB access, and idle cost. A MicroVM is not a faster Function. It loses on cold start and scale-out, and wins on warm latency and on keeping state through idle time.
 tags:
   - AWS
   - Lambda
