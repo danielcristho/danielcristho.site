@@ -263,6 +263,23 @@ $ aws eks update-kubeconfig --name $CLUSTER_NAME --region $AWS_DEFAULT_REGION
 
 Clean up with `cdk destroy --all`. After that, check EC2 for leftover GPU instances, network interfaces named `aws-K8S-*` and the `eks-cluster-sg-*` security group. These can block the VPC delete.
 
+## The Series So Far
+
+This post is the sixth part of the series. Each part builds on the one before:
+
+1. [**Serving**](/blog/llm-on-eks-serve-vllm/): vLLM serves the model on EKS, with the infrastructure in AWS CDK.
+2. [**Scaling**](/blog/llm-on-eks-scale-llm/): Ray runs the vLLM replicas, and Karpenter adds GPU nodes when the replicas need them.
+3. [**Training**](/blog/llm-on-eks-pipeline-kubeflow/): a Kubeflow pipeline fine-tunes the model with LoRA, quantizes the model with AWQ, and writes it to S3.
+4. [**Switching models**](/blog/llm-on-eks-gitops/): vLLM loads the model from S3, and Argo CD switches models with one Git commit.
+5. [**Tuning**](/blog/llm-on-eks-hyperparametertuning/): Ray Tune picks the LoRA settings, and a test set decides if the new model ships.
+6. **Availability**: ARC zonal shift moves traffic out of a broken AZ.
+
+Parts 1 and 2 serve the model. Parts 3 to 5 make a better model and ship it to the same serving stack. Part 6 keeps that stack running when one AZ breaks.
+
+![The LLM on EKS series: six parts done, from serving to ARC zonal shift, and the next steps after them.](https://res.cloudinary.com/diunivf9n/image/upload/v1797665126/llm-eks-series-so-far.webp)
+
+The green blocks are done. The dashed blocks at the bottom come next: a Ray head that survives an AZ loss, and observability to see latency, errors and GPU usage in one place.
+
 ## Conclusion
 
 Within a minute of the shift, Service traffic left the AZ, and with a warm replica on the other side, users saw no errors. The gaps are in our own setup: Ray Serve picks the replicas, the Ray head is one pod in one AZ, and a spread rule for normal times blocked recovery once the AZ was cordoned. Starting a shift is one command. Surviving an AZ loss means checking every piece that assumes all AZs are there.
