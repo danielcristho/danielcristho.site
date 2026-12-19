@@ -243,6 +243,7 @@ const topic = isNote ? tilTopic(id) : undefined;
 <script>
   const top = document.querySelector<HTMLButtonElement>(".to-top");
   if (top) {
+    document.body.append(top);
     const sync = () => top.classList.toggle("is-visible", window.scrollY > 400);
     addEventListener("scroll", sync, { passive: true });
     sync();
