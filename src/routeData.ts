@@ -5,7 +5,58 @@ import path from "path";
 import tilCss from "./styles/til-page.css?raw";
 import tilNoteCss from "./styles/til-note.css?raw";
 
-export const onRequest = defineRouteMiddleware(async (context) => {
+export const onRequest = defineRouteMiddleware(async (context, next) => {
+  await next();
+  const route = context.locals.starlightRoute;
+  if (route.id === "blog" || route.id.startsWith("blog/")) {
+    const posts = (
+      await getCollection(
+        "docs",
+        ({ id, data }) => id.startsWith("blog/") && !!data.date && !data.draft
+      )
+    ).sort(
+      (a, b) =>
+        new Date(b.data.date!).getTime() - new Date(a.data.date!).getTime()
+    );
+    const years = new Map<number, typeof posts>();
+    for (const post of posts) {
+      const year = new Date(post.data.date!).getFullYear();
+      years.set(year, [...(years.get(year) ?? []), post]);
+    }
+    const archive = {
+      type: "group" as const,
+      label: "Archive",
+      collapsed: false,
+      badge: undefined,
+      entries: [...years].map(([year, list]) => ({
+        type: "group" as const,
+        label: `${year} (${list.length})`,
+        collapsed: !list.some((post) => post.id === route.id),
+        badge: undefined,
+        entries: list.map((post) => ({
+          type: "link" as const,
+          label: post.data.title,
+          href: `/${post.id}/`,
+          isCurrent: post.id === route.id,
+          badge: undefined,
+          attrs: {},
+        })),
+      })),
+    };
+    const at = (label: string) =>
+      route.sidebar.findIndex(
+        (entry) => entry.type === "group" && entry.label === label
+      );
+    const authors = at("Authors");
+    const tags = at("Tags");
+    const index =
+      authors !== -1 ? authors : tags !== -1 ? tags + 1 : route.sidebar.length;
+    route.sidebar.splice(index, 0, archive);
+    for (const entry of route.sidebar)
+      if (entry.type === "group" && entry.label === "Tags")
+        entry.collapsed = true;
+  }
+
   const routeId = ["blog", ""].includes(context.locals.starlightRoute.id)
     ? "blog/deep-thoughts"
     : context.locals.starlightRoute.id;
