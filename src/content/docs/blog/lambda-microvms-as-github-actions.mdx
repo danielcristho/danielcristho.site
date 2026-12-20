@@ -1,0 +1,138 @@
+---
+title: "MicroVMs as GitHub Actions Runners: DIY vs. CodeBuild"
+series: "Lambda MicroVMs"
+date: 2026-12-20
+description: A comparison of three GitHub Actions runners on ARM64, a DIY Lambda MicroVM runner, CodeBuild on Lambda MicroVM, and GitHub-hosted, on queue time, job time, and cost.
+excerpt: GitHub Actions jobs can run on Lambda MicroVMs in two ways, a DIY runner with one MicroVM per job, or CodeBuild on Lambda MicroVM compute. A Go job compares both with a GitHub-hosted runner on queue time, job time, and cost. The DIY runner finishes the job first, but only after its /validate hook reads the Go cache inside the snapshot.
+tags:
+  - AWS
+  - Lambda
+  - MicroVMs
+  - GitHub Actions
+  - CodeBuild
+  - Series
+authors:
+  - danielcristho
+cover:
+  alt: Cover Image
+  image: https://res.cloudinary.com/diunivf9n/image/upload/v1797766109/gh-action-lambda-cb_bbmnzk.png
+---
+
+The [previous post](https://builder.aws.com/content/3Ngufson0sVfb0or29NzLxjn9mq/lambda-functions-vs-microvms-the-good-the-bad-and-the-trade-offs) compared Lambda Functions and Lambda MicroVMs and ended with one idea: MicroVMs fit work that needs isolation and a prepared environment. CI jobs fit that description. Each job runs code from a repository, needs a clean machine, and spends time on setup before the first test runs.
+
+Part two runs GitHub Actions jobs on Lambda MicroVMs in two ways. The first is a self-built runner (DIY), where a webhook starts one MicroVM per job. The second is AWS CodeBuild, which added Lambda MicroVM compute in [December 2026](https://aws.amazon.com/about-aws/whats-new/2026/12/codebuild-lambda-microvm-support/). A GitHub-hosted runner serves as the baseline. All three run the same Go job: `go vet`, `go test`, and `go build` on the code from part one.
+
+## TL;DR
+
+- **Job time:** DIY MicroVM 8 s, GitHub-hosted 9 s, CodeBuild 16 s (p50, 20 runs each).
+- **Queue time:** GitHub-hosted 5 s, DIY MicroVM 7 s, CodeBuild 14 s.
+- **Cache:** a Go cache inside the snapshot saved no time until the `/validate` hook read it. Before that fix, one step spent 51 s waiting on disk with 2 s of CPU work.
+- **Cost:** under one cent per job on all three. Snapshot reads make the DIY runner the most expensive option on AWS.
+- **Effort:** CodeBuild needs one project and one label. The DIY runner needs a webhook, an image, and a token.
+
+## How the DIY runner works
+
+The diagram below shows both AWS runners. The DIY path uses a webhook Function, Secrets Manager, and one MicroVM per job. The CodeBuild path needs only the CodeBuild project.
+
+1. GitHub sends a `workflow_job` event to a Lambda Function URL. The function checks the HMAC signature and skips jobs without the `microvm` label.
+2. The function asks GitHub for a just-in-time (JIT) runner config. A JIT runner registers for one job and removes itself after.
+3. The function stores the JIT config in Secrets Manager under a random name, then calls `RunMicrovm` with that name as `runHookPayload`.
+4. Inside the MicroVM, an agent receives the `/run` hook, reads and deletes the secret, and starts the runner.
+5. After the job, the agent calls `TerminateMicrovm` on its own MicroVM.
+
+The image holds the runner, Go 1.26, and Go module and build caches from a build of the same code. Each MicroVM gets 4 GB and 2 vCPUs, a one-hour limit, and no idle policy. A runner makes outbound calls only, and an idle policy counts inbound traffic, so an idle policy could suspend a MicroVM in the middle of a job.
+
+![DIY runner architecture](https://res.cloudinary.com/diunivf9n/image/upload/v1797765164/runner-architecture_goqswf.png)
+
+## How the CodeBuild runner works
+
+CodeBuild can act as a self-hosted runner. A project with a `WORKFLOW_JOB_QUEUED` webhook filter starts one build for each job with the label `codebuild-<project>-${{ github.run_id }}-${{ github.run_attempt }}`. The build downloads the runner, takes the job, and exits.
+
+With environment type `ARM_LAMBDA_MICROVM` and compute type `BUILD_MICROVM_BASE_2GB`, each build runs in its own MicroVM with 1 vCPU and 2 GB. The image `amazonlinux-aarch64-lambda-microvm-standard:go1.26` ships Go.
+
+The build log below starts with `Running on CodeBuild Lambda MicroVM`, which confirms the compute type.
+
+![CodeBuild build log on Lambda MicroVM](https://res.cloudinary.com/diunivf9n/image/upload/v1797765192/cb_ci_1_se71w0.png)
+
+## Benchmark setup
+
+One workflow runs the same job on three runners through a matrix: `microvm`, `ubuntu-24.04-arm`, and the CodeBuild label. The GitHub-hosted and CodeBuild jobs use `actions/setup-go`, which restores the module and build cache from the GitHub cache. The DIY job skips `setup-go`, since Go and both caches live in the image.
+
+A script triggers the workflow 20 times in a row and reads job timestamps from the GitHub API. Queue time runs from job creation to runner pickup. Job time runs from pickup to completion. GitHub timestamps have one-second resolution.
+
+Each run shows three jobs from the same matrix, one per runner.
+
+![One workflow run with three jobs](https://res.cloudinary.com/diunivf9n/image/upload/v1797765219/ga_2_w5xywq.png)
+
+## Results
+
+| Runner                             | Queue p50 | Queue p95 | Job p50 | Job p95 |
+| ---------------------------------- | --------- | --------- | ------- | ------- |
+| GitHub-hosted (`ubuntu-24.04-arm`) | 5 s       | 6 s       | 9 s     | 19 s    |
+| DIY MicroVM                        | 7 s       | 10 s      | 8 s     | 12 s    |
+| CodeBuild MicroVM                  | 14 s      | 20 s      | 16 s    | 19 s    |
+
+The DIY job skips `setup-go`, while the CodeBuild job spends 6 to 7 s on it. GitHub-hosted runners start first from a pool of ready machines. CodeBuild provisions a build and downloads the runner on each job, which puts its queue time at 14 s.
+
+The logs below follow one DIY job from before the cache fix in Surprises: the `/run` hook at 14:50:24, the runner connected to GitHub 7 s later, the job done after about 1 minute, and the MicroVM terminating itself.
+
+![Runner logs for one job](https://res.cloudinary.com/diunivf9n/image/upload/v1797765247/runner-logs_nycwb3.png)
+
+Cost per job comes from the AWS bill for the test day in us-east-1:
+
+| Runner                           | What gets billed                       | Cost per job                              |
+| -------------------------------- | -------------------------------------- | ----------------------------------------- |
+| DIY MicroVM (4 GB, 2 vCPU)       | compute $0.0029, snapshot read $0.0043 | $0.0073                                   |
+| CodeBuild MicroVM (2 GB, 1 vCPU) | compute, 60 s minimum per build        | $0.0037                                   |
+| GitHub-hosted (2-core arm64)     | $0.005 per minute                      | $0.005 (private repo), free (public repo) |
+
+The numbers are averages over 35 DIY MicroVMs and 36 CodeBuild builds, slow runs before the fixes included. Both MicroVM options bill vCPU use above the baseline, so bursts during `go vet` and `go test` add to the cost. For the DIY runner, snapshot reads cost more than compute: 98 GB in total at $0.00155 per GB, image builds included.
+
+## Surprises
+
+**A cache in the snapshot is not warm until something reads it.** The first DIY runs took 45 to 63 s, with `go vet` at 26 to 37 s. A debug step showed only 4 packages compiled, so the cache worked. The same step took 51.6 s of real time and 2.2 s of CPU time. A MicroVM loads its disk from the snapshot as files get read, and the `/validate` hook decides which parts Lambda prefetches on each start. A `/validate` step that reads every file in the Go caches fixed it. The step takes 11 to 15 s during the image build. After that change, the debug step took 6.1 s and the job 8 s.
+
+**The cache matters more than the runner.** CodeBuild ships Go in its image, so one batch of 10 runs skipped `setup-go` there. Without a cache, `go vet` took 48 s and the job 55 s at p50.
+
+The CodeBuild build history from that batch shows builds of 54 s to 1 minute 22 s, against about 30 s with the cache. Builds past 60 s also pass the CodeBuild billing minimum.
+
+![CodeBuild builds without the Go cache](https://res.cloudinary.com/diunivf9n/image/upload/v1797765269/cb_history_sq7pxy.png)
+
+**`runHookPayload` has a 4096-character limit.** A JIT config from GitHub is longer. `RunMicrovm` failed with a `ValidationException`. In the run below, the GitHub-hosted and CodeBuild jobs finished, and the `microvm` job stayed in the queue with no runner.
+
+![DIY job stuck in the queue](https://res.cloudinary.com/diunivf9n/image/upload/v1797765291/ga_1_i5j2my.png)
+
+The payload now contains the name of a one-time secret instead.
+
+**The base image ships `openssl-snapsafe-libs`.** Installing `openssl-libs` fails with a package conflict. The snapsafe package provides the same libraries, so removing `openssl-libs` from `dnf install` fixed the build.
+
+## Conclusion
+
+| Pick              | When                                                                              |
+| ----------------- | --------------------------------------------------------------------------------- |
+| GitHub-hosted     | Public repos, standard jobs, no AWS access needed                                 |
+| CodeBuild MicroVM | Jobs that need AWS access or isolation, with little setup                         |
+| DIY MicroVM       | Jobs with large toolchains or caches, and time to maintain a webhook and an image |
+
+Across all three, the cache decides the job time more than the runner does. A GitHub-hosted or CodeBuild job downloads its cache on each run. A DIY MicroVM starts with the cache in memory and on disk, as long as `/validate` reads it. CodeBuild wins on setup: one project, one label, no code. Cost does not decide between them at this job size. The whole experiment cost about $0.45.
+
+Next: JupyterLab with a Qwen model inside a MicroVM snapshot.
+
+Aight, that’s all. Thanks for reading this post.
+
+## References
+
+- [AWS What's New: AWS CodeBuild now supports Lambda MicroVM compute](https://aws.amazon.com/about-aws/whats-new/2026/12/codebuild-lambda-microvm-support/)
+- [AWS Compute Blog: Announcing Lambda MicroVMs](https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/)
+- [AWS Docs: Run builds on Lambda MicroVM compute](https://docs.aws.amazon.com/codebuild/latest/userguide/lambda-microvm.html)
+- [AWS Docs: Lambda MicroVM compute images](https://docs.aws.amazon.com/codebuild/latest/userguide/lambda-microvm-compute-images.html)
+- [AWS DevOps Blog: AWS CodeBuild Managed Self-Hosted GitHub Action Runners](https://aws.amazon.com/blogs/devops/aws-codebuild-managed-self-hosted-github-action-runners/)
+- [AWS: AWS CodeBuild Pricing](https://aws.amazon.com/codebuild/pricing/)
+- [AWS: AWS Lambda Pricing](https://aws.amazon.com/lambda/pricing/)
+- [GitHub Docs: Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)
+- [GitHub logo from the GitHub Brand Toolkit](https://brand.github.com/)
+- [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/)
+
+## Source Code
+
+Wanna see the full code? See the repo here: [danielcristho/lambda-microvms](https://github.com/danielcristho/lambda-microvms/tree/main/github-runner-microvms)
