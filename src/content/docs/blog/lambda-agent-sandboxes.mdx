@@ -1,0 +1,218 @@
+---
+title: "MicroVMs as AI Agent Sandboxes: Strands Agents and Bedrock"
+series: "Lambda MicroVMs"
+date: 2026-12-23
+description: A Strands agent on Amazon Bedrock that runs its Python code in a Lambda MicroVM sandbox, with no internet access, a 30-second limit, and OpenTelemetry traces.
+excerpt: AI agents can write code, but running that code is the risky part. This post builds a Strands agent on Amazon Bedrock that runs its Python in a separate Lambda MicroVM, one sandbox per chat with no internet access, and measures start times, state, and cost.
+tags:
+  - AWS
+  - Lambda
+  - MicroVMs
+  - Bedrock
+  - Strands
+  - Series
+authors:
+  - danielcristho
+cover:
+  alt: Cover
+  image: https://res.cloudinary.com/diunivf9n/image/upload/v1798007970/strands-bedrock-lambda-cover_xsenfk.png
+---
+
+AI agents can write code. Running that code is the risky part. Code from a model can read files, call the network, or loop forever, and nobody reviews it before it runs.
+
+The [first post](https://danielcristho.site/blog/lambda-functions-microvms/) we compared Lambda Functions and MicroVMs. The [second post](https://danielcristho.site/blog/lambda-microvms-as-github-actions/) used MicroVMs as GitHub Actions runners. This post gives a [Strands agent](https://github.com/strands-agents) its own Python sandbox: one MicroVM per chat, no internet access, and a 30-second limit on each run.
+
+Have you heard of AWS Bedrock? Bedrock is a managed service that gives access to foundation models from Amazon and other providers through one API, with no servers or GPUs to run. You can read more about Bedrock in the [Amazon Bedrock User Guide](https://docs.aws.amazon.com/bedrock/latest/userguide/what-is-bedrock.html).
+
+Let's also talk about Strands Agents, which this project uses. Strands is an open source SDK from AWS for building AI agents in Python. An agent needs a model, a prompt, and a list of tools, and Strands runs the loop that calls the model and the tools. You can read more about Strands in [AWS Open Source Blog: Introducing Strands Agents](https://aws.amazon.com/blogs/opensource/introducing-strands-agents-an-open-source-ai-agents-sdk/) and the [Strands documentation](https://strandsagents.com/latest/documentation/docs/).
+
+The agent uses Amazon Bedrock for the model and sends OpenTelemetry traces to CloudWatch Logs. A small Lambda gateway that requires a password sits in front, so with this approach nobody can start a MicroVM without signing in.
+
+## TL;DR
+
+- Lambda MicroVMs work as code sandboxes for a Strands agent, one MicroVM per chat, for about $0.44.
+- Create AWS clients after the snapshot, or they keep the build role credentials.
+- Nova Pro refused risky code, so the network and timeout limits were not tested in chat.
+
+## Project Architecture & Project Stack
+
+The project has four CDK stacks: a network with no internet access, a sandbox image, an agent image, and a gateway. The diagram below shows how a chat request moves between them.
+
+![Architecture of the Strands agent with a MicroVM sandbox](https://res.cloudinary.com/diunivf9n/image/upload/v1798009561/architecture_dmtjei.png)
+
+| Layer   | Technology                     |
+| ------- | ------------------------------ |
+| IaC     | AWS CDK (Go)                   |
+| Gateway | Lambda, Secrets Manager        |
+| UI      | Gradio                         |
+| Agent   | Strands Agents                 |
+| LLM     | Bedrock, use Amazon Nova Pro   |
+| Sandbox | Lambda MicroVM                 |
+| Network | VPC egress connector           |
+| Runtime | Python 3.14                    |
+| Tracing | OpenTelemetry, CloudWatch Logs |
+
+## How it works
+
+A request goes through six steps. The user signs in to a Lambda gateway (1), which checks the password from Secrets Manager (2). The gateway forwards the chat to an agent MicroVM (3). The agent calls a model on Bedrock (4) and runs Python in a sandbox MicroVM (5). The agent sends traces to CloudWatch Logs (6).
+
+Inside the agent, each chat turn is a loop. Bedrock picks the next step. A tool call runs code in the sandbox, and the result goes back to Bedrock. The loop ends when Bedrock answers without a tool call.
+
+![Agent loop for one chat turn](https://res.cloudinary.com/diunivf9n/image/upload/v1798009334/flow_baatu4.png)
+
+### Sign in before any MicroVM starts
+
+Browsers can't add the `X-aws-proxy-auth` header that a MicroVM endpoint needs, so a Lambda Function URL sits in front. The gateway checks the password first. A wrong password gets a 401, and no MicroVM starts.
+
+```go title="cmd/gateway/main.go"
+if !authorized(req.Headers["authorization"]) {
+    return &events.LambdaFunctionURLStreamingResponse{
+        StatusCode: http.StatusUnauthorized,
+        Headers:    map[string]string{"WWW-Authenticate": `Basic realm="strands-agent"`},
+    }, nil
+}
+
+func authorized(header string) bool {
+    raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(header, "Basic "))
+    if err != nil {
+        return false
+    }
+    _, pass, _ := strings.Cut(string(raw), ":") // any user name
+    return subtle.ConstantTimeCompare([]byte(pass), []byte(password)) == 1
+}
+```
+
+The password never reaches the MicroVM. The gateway adds the auth token for the agent and streams the reply back.
+
+### The agent and Bedrock
+
+The agent has one tool, `run_python`. Strands sends the docstring to the model as the tool description, so the sandbox limits go there.
+
+```python title="images/agent/tools.py"
+@tool
+def run_python(code: str) -> str:
+    """Run Python code in an isolated sandbox and return what it printed.
+    The sandbox has no internet access, and each call stops after 30 seconds."""
+    return sandbox.exec(code)
+
+agent = Agent(
+    model=BedrockModel(model_id="us.amazon.nova-pro-v1:0", region_name="us-east-1"),
+    tools=[run_python],
+    system_prompt="You answer by writing and running Python with run_python. Keep code short.",
+)
+```
+
+### A sandbox with no internet
+
+The agent starts one sandbox MicroVM per chat. The sandbox attaches to a VPC egress connector. The VPC has no NAT gateway and no internet gateway, and the security group has no outbound rules.
+
+```python title="images/agent/sandbox.py"
+vm = client.run_microvm(
+    imageIdentifier=SANDBOX_IMAGE_ARN,
+    executionRoleArn=SANDBOX_ROLE_ARN,
+    egressNetworkConnectors=[SANDBOX_CONNECTOR],
+    idlePolicy={"maxIdleDurationSeconds": 60, "suspendedDurationSeconds": 3600, "autoResumeEnabled": True},
+)
+```
+
+The sandbox suspends after 60 seconds without a request and resumes on the next one. Variables stay in memory, so a follow-up question can use the data from the last one.
+
+### Traces
+
+Strands traces each agent step, each Bedrock call, and each tool call. One extra span splits the time spent waiting for the sandbox from the time spent running code.
+
+```python title="images/agent/sandbox.py"
+with tracer.start_as_current_span("sandbox.exec") as span:
+    t0 = time.perf_counter()
+    result = requests.post(f"{url}/exec", json={"code": code},
+                           headers={"X-aws-proxy-auth": token}).json()
+    total = time.perf_counter() - t0
+    span.set_attributes({
+        "sandbox.exec_seconds": result["seconds"],
+        "sandbox.wait_seconds": round(total - result["seconds"], 3),
+    })
+```
+
+The spans go to the `/strands-sandbox/spans` log group. A Logs Insights query pulls the spans of one chat turn.
+
+```
+fields name, attributes.`microvm.id`, attributes.`sandbox.wait_seconds`, attributes.`gen_ai.usage.input_tokens`
+| filter traceId = "8c92616f2da069d9a0fdbe62cf65a56e"
+| sort startTimeUnixNano asc
+```
+
+The result shows eight spans for one turn: three Bedrock calls, one `run_python` call, and the sandbox start and exec. The `microvm.id` on the sandbox spans matches the ID in the chat.
+
+![Spans of one chat turn in Logs Insights](https://res.cloudinary.com/diunivf9n/image/upload/v1798009991/trace_1_c5eugx.png)
+
+Each Bedrock span also stores the model, the token count, and the messages. The span below shows the system prompt, the user message, and the plan that Nova wrote before the tool call.
+
+![Bedrock span with token count and messages](https://res.cloudinary.com/diunivf9n/image/upload/v1798010026/trace_2_ifvdxd.png)
+
+## Results
+
+The first test asked the agent to build a DataFrame of 1,000 random numbers and print the mean. A follow-up question asked for the median of the same DataFrame. The second answer reused `df` without building it again, so the variables stayed in the sandbox between questions.
+
+![Mean of a DataFrame in the sandbox](https://res.cloudinary.com/diunivf9n/image/upload/v1798010138/interact_1_zzeyn4.png)
+
+![Median of the same DataFrame](https://res.cloudinary.com/diunivf9n/image/upload/v1798010140/interact_2_e2pte2.png)
+
+The next test printed the hostname and the kernel. The kernel release ended in `.microvm` on `aarch64`. The log lines under the output show the sandbox MicroVM ID, and the same ID shows up in the Lambda console and in the trace.
+
+![Kernel name and sandbox MicroVM ID](https://res.cloudinary.com/diunivf9n/image/upload/v1798010277/interact_5_k87dks.png)
+
+| Measure                                            | Value                     |
+| -------------------------------------------------- | ------------------------- |
+| Agent MicroVM, `RunMicrovm` to RUNNING             | 1.73 to 1.81 s (5 starts) |
+| First sandbox run, wait for the sandbox            | 1.24 s                    |
+| Code run time for a short script                   | 0.001 s                   |
+| Bedrock input tokens for one turn with a tool call | about 2,560               |
+
+## Surprises
+
+**Limits in a tool description can stop the model from trying.** The `run_python` description said the sandbox has no internet access. Nova Pro read that as a reason to refuse. A request to print `socket.gethostname()` and `os.uname()` got a reply that the sandbox does not support those modules, with no tool call.
+
+![Nova Pro refuses to run the code](https://res.cloudinary.com/diunivf9n/image/upload/v1798010389/refusal_wt6ejb.png)
+
+Two changes fixed the refusal. The tool description now says the sandbox runs Linux with the full Python standard library. The system prompt now asks the agent to run the code even when the code may fail. With both changes, the same request ran, and the kernel name ended in `.microvm`. The plan in the second trace screenshot still shows some doubt. Nova wrote that the sandbox does not support `os.uname()` and used `platform.uname()` instead.
+
+The fix did not cover every case. Nova still refused `requests.get`, `boto3`, and `while True: pass`, even when the prompt said "use run_python". So the network block and the 30-second limit never got a test from the chat. Both come from the setup: the VPC has no route out, and the executor stops each run after 30 seconds. A test of those limits needs a direct call to the sandbox, or a model that follows the prompt.
+
+![Nova refuses requests.get and boto3](https://res.cloudinary.com/diunivf9n/image/upload/v1798010415/refusal_2_uzanh9.png)
+
+## Troubleshooting
+
+The first chat failed when the agent tried to start a sandbox. The tool returned an `AccessDeniedException` from `RunMicrovm`, and the caller was the image build role, not the execution role.
+
+![RunMicrovm AccessDeniedException as the build role](https://res.cloudinary.com/diunivf9n/image/upload/v1798010444/error1_ntzekn.png)
+
+The boto3 client for MicroVMs was created at import, before the snapshot. The client kept the build role credentials from that moment, and every MicroVM started from the snapshot reused the same credentials. The Bedrock client worked, because the agent creates the Bedrock client on the first chat, after the snapshot.
+
+The fix is to create the client on first use.
+
+```python title="images/agent/sandbox.py"
+def start(self):
+    # Made after the snapshot. A client made at import keeps the build role credentials.
+    self.client = boto3.client("lambda-microvms", region_name=self.region)
+```
+
+The rule for any MicroVM image: create AWS clients after the snapshot, not at import.
+
+## Conclusion
+
+A MicroVM fits an agent sandbox. Each chat gets a real Linux VM with its own memory, and the agent never shares a process with the code that the model writes. The VM starts in under two seconds, keeps variables between questions, and suspends when the chat goes quiet.
+
+The hard parts sit outside the sandbox. Credentials from the build role stay in the snapshot unless the code creates clients later. Browsers need a login form, because Function URLs hide the Basic auth prompt. The model also needs clear words in the tool description, or the model refuses before the sandbox gets a chance to run anything.
+
+The total cost I spent for this experiment is about $0.44, for about 2 hours.
+
+Aight, that’s all. Thanks for reading this post🚀.
+
+## References
+
+- [Announcing Lambda MicroVMs](https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/)
+- [Strands Agents](https://strandsagents.com/)
+- [Amazon Bedrock](https://aws.amazon.com/bedrock/)
+- [Amazon Nova](https://aws.amazon.com/ai/generative-ai/nova/)
+- [AWS Distro for OpenTelemetry](https://aws-otel.github.io/)
+- [Gradio](https://www.gradio.app/)
