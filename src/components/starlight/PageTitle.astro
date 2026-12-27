@@ -22,7 +22,7 @@ const fullUrl = Astro.url.href;
 
 {
   isBlogPost && blogSlug && (
-    <>
+    <div class="post-meta">
       <div class="analytics-section">
         <PageViews slug={blogSlug} />
       </div>
@@ -30,22 +30,65 @@ const fullUrl = Astro.url.href;
       <div class="share-section">
         <ShareButtons title={title} url={fullUrl} />
       </div>
-    </>
+    </div>
   )
 }
 
 <style>
+  .post-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin: 0.5rem 0 0.75rem;
+  }
+
   .analytics-section {
     display: flex;
     align-items: center;
-    gap: 1rem;
-    margin: 1rem 0;
+    flex-wrap: wrap;
+    gap: 0.15rem 0.35rem;
+    min-width: 0;
     font-size: 0.9rem;
     color: #666;
   }
 
+  :global(.sl-blog-metadata-items) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.15rem;
+    font-size: var(--sl-text-sm);
+  }
+
+  :global(.sl-blog-metadata-secondary) {
+    white-space: nowrap;
+  }
+
+  :global(.page-views::before) {
+    content: "·";
+    margin-right: 0.35rem;
+    color: var(--sl-color-gray-3);
+  }
+
   .share-section {
-    margin: 1rem 0 2rem 0;
+    flex: 0 0 auto;
+  }
+
+  @media (max-width: 480px) {
+    .post-meta {
+      align-items: flex-start;
+      flex-wrap: wrap;
+      row-gap: 0.5rem;
+    }
+
+    .analytics-section {
+      flex: 1 1 100%;
+    }
+
+    .share-section {
+      margin-left: auto;
+    }
   }
 
   .separator {

@@ -37,9 +37,29 @@ const isBlogPost = Astro.url.pathname.startsWith("/blog/");
   .last-updated:empty {
     display: none;
   }
+
+  :global(.sl-blog-cover) {
+    margin-block-start: 0;
+  }
 </style>
 
 <script>
+  function moveBlogMetadata() {
+    const metadataItems = document.querySelector(".sl-blog-metadata-items");
+    const analyticsSection = document.querySelector(".analytics-section");
+    const pageViews = analyticsSection?.querySelector(".page-views");
+
+    if (metadataItems && analyticsSection && pageViews) {
+      analyticsSection.insertBefore(metadataItems, pageViews);
+    }
+  }
+
+  document.addEventListener("astro:page-load", moveBlogMetadata);
+  document.addEventListener("DOMContentLoaded", moveBlogMetadata, {
+    once: true,
+  });
+  moveBlogMetadata();
+
   document
     .querySelectorAll(".sl-markdown-content img:not([loading])")
     .forEach((img) => {
