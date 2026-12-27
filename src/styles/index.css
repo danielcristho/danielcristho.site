@@ -34,6 +34,55 @@ header.header {
   background-attachment: fixed, fixed, fixed;
 }
 
+:root[data-theme="light"] {
+  --sl-color-black: #f4f3e6;
+  --sl-color-white: #16241d;
+  --sl-color-gray-1: #29372e;
+  --sl-color-gray-2: #344239;
+  --sl-color-gray-3: #5f6b5c;
+  --sl-color-gray-4: #82907f;
+  --sl-color-gray-5: #d5dccc;
+  --sl-color-gray-6: #e5e9dc;
+  --sl-color-gray-7: #fbfaf3;
+  --sl-color-accent-low: #e3eee5;
+  --sl-color-accent: #2e8555;
+  --sl-color-accent-high: #1f5c3c;
+  --sl-color-text-accent: #245d40;
+  --sl-color-bg-nav: #efeedf;
+  --sl-color-bg-sidebar: #efeedf;
+}
+
+:root[data-theme="light"] body {
+  background-color: #f4f3e6;
+  background-image:
+    radial-gradient(
+      circle at center,
+      #d3ad59 0 1.5px,
+      #fff3c4 2px 3px,
+      rgb(211 173 89 / 35%) 4px,
+      transparent 24px
+    ),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900' viewBox='0 0 900 900' fill='none'%3E%3Cg stroke='%2371806b' stroke-width='1' stroke-opacity='.09'%3E%3Cpath d='M70 230 119 194 185 211 242 177M119 194l28 68 75 21 55 55M680 112l42 64 71 13 45 54M722 176l-18 78 54 49 82-4M148 674l58-43 77 19 47 63M206 631l-12-74 61-47 75 18'/%3E%3C/g%3E%3Cg fill='%2371806b' fill-opacity='.18'%3E%3Ccircle cx='70' cy='230' r='2'/%3E%3Ccircle cx='119' cy='194' r='2'/%3E%3Ccircle cx='185' cy='211' r='2'/%3E%3Ccircle cx='242' cy='177' r='2'/%3E%3Ccircle cx='147' cy='262' r='2'/%3E%3Ccircle cx='222' cy='283' r='2'/%3E%3Ccircle cx='277' cy='338' r='2'/%3E%3Ccircle cx='680' cy='112' r='2'/%3E%3Ccircle cx='722' cy='176' r='2'/%3E%3Ccircle cx='793' cy='189' r='2'/%3E%3Ccircle cx='838' cy='243' r='2'/%3E%3Ccircle cx='704' cy='254' r='2'/%3E%3Ccircle cx='758' cy='303' r='2'/%3E%3Ccircle cx='812' cy='299' r='2'/%3E%3Ccircle cx='148' cy='674' r='2'/%3E%3Ccircle cx='206' cy='631' r='2'/%3E%3Ccircle cx='283' cy='650' r='2'/%3E%3Ccircle cx='330' cy='713' r='2'/%3E%3Ccircle cx='194' cy='557' r='2'/%3E%3Ccircle cx='255' cy='510' r='2'/%3E%3Ccircle cx='330' cy='528' r='2'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(
+      ellipse at 82% 16%,
+      rgb(220 190 116 / 16%),
+      transparent 32%
+    ),
+    linear-gradient(180deg, #f8f6e8 0%, transparent 48%);
+  background-repeat: no-repeat, repeat, no-repeat, no-repeat;
+  background-size:
+    48px 48px,
+    900px 900px,
+    cover,
+    auto;
+  background-position:
+    82% 130px,
+    center top,
+    center top,
+    center top;
+  background-attachment: fixed, fixed, fixed, fixed;
+}
+
 /* Firefox-based Browser List Fix */
 @-moz-document url-prefix() {
   .sl-markdown-content :is(ul, ol) li p {
@@ -86,3 +135,16 @@ header.header {
     scroll-behavior: auto !important;
   }
 }
+
+/*
+.sl-markdown-content .img-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.5rem;
+  align-items: start;
+}
+.sl-markdown-content .img-row > * {
+  margin: 0;
+}
+*/
