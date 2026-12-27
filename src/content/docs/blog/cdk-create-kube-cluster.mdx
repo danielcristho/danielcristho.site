@@ -16,6 +16,8 @@ authors:
   - danielcristho
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 ## TL;DR
 
 - Create an EKS cluster using AWS CDK Python
@@ -471,6 +473,6 @@ At this point, we have a fully functional Amazon EKS cluster created and managed
 
 In the next post, we’ll move beyond infrastructure and start running actual workloads on this cluster. Instead of applying raw Kubernetes YAML files manually, we’ll use AWS CDK to deploy workloads in a more structured and repeatable way.
 
-Aight, thanks for taking the time read this post. Here is the full code of this post:
+## Source Code
 
-[danielcristho/that-i-write/create-kube-cluster](https://github.com/danielcristho/that-i-write/tree/main/eks-cdk/create-kube-cluster)
+<LinkCard url="https://github.com/danielcristho/that-i-write/tree/main/eks-cdk/create-kube-cluster" />

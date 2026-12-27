@@ -19,6 +19,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1783671470/llm-eks_n0hg9f.png
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 Hi there! 👋🏽 A quick recap before we start. In the [Kubeflow pipeline post](/blog/llm-on-eks-pipeline-kubeflow/), we fine-tuned `Qwen2.5-1.5B-Instruct` with LoRA, quantized the model with AWQ, and pushed the result to S3. In the [previous post](/blog/llm-on-eks-gitops/), vLLM started serving that model from S3, and switching to a new model became a Git commit that Argo CD rolls out. We call this model **model A**.
 
 But the LoRA settings of model A (`r=16`, `alpha=32`, lr = 5 × 10<sup>-5</sup>) were not measured. They were common defaults. The training used all 200 examples with no held-out set, so the only signal was the training loss. A lower training loss shows the model is learning. It does not show the settings are good. Also, 5 × 10<sup>-5</sup> is low for LoRA. Many setups use 1 × 10<sup>-4</sup> to 2 × 10<sup>-4</sup>.
@@ -337,6 +339,10 @@ Next steps:
 2. Score with execution accuracy, so a different alias or condition order no longer counts as a miss.
 3. Find the cause of the 6.5-point drop: AWQ settings, or vLLM itself (test the fp16 model in vLLM).
 
+## Source Code
+
+<LinkCard url="https://github.com/danielcristho/eks-cdk-llm" />
+
 ## References
 
 - Hu, E. J., Shen, Y., Wallis, P., Allen-Zhu, Z., Li, Y., Wang, S., Wang, L., and Chen, W. (2022). [LoRA: Low-Rank Adaptation of Large Language Models](https://arxiv.org/abs/2106.09685). ICLR 2022.
@@ -344,7 +350,3 @@ Next steps:
 - Li, L., Jamieson, K., Rostamizadeh, A., Gonina, E., Ben-tzur, J., Hardt, M., Recht, B., and Talwalkar, A. (2020). [A System for Massively Parallel Hyperparameter Tuning](https://arxiv.org/abs/1810.05934). MLSys 2020.
 - Liaw, R., Liang, E., Nishihara, R., Moritz, P., Gonzalez, J. E., and Stoica, I. (2018). [Tune: A Research Platform for Distributed Model Selection and Training](https://arxiv.org/abs/1807.05118). arXiv:1807.05118.
 - Lin, J., Tang, J., Tang, H., Yang, S., Chen, W.-M., Wang, W.-C., Xiao, G., Dang, X., Gan, C., and Han, S. (2024). [AWQ: Activation-aware Weight Quantization for LLM Compression and Acceleration](https://arxiv.org/abs/2306.00978). MLSys 2024.
-
-:::tip[Source Code]
-Wanna see the full code? See the repo here: [danielcristho/eks-cdk-llm](https://github.com/danielcristho/eks-cdk-llm)
-:::

@@ -18,6 +18,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1797766109/gh-action-lambda-cb_bbmnzk.png
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 The [previous post](https://builder.aws.com/content/3Ngufson0sVfb0or29NzLxjn9mq/lambda-functions-vs-microvms-the-good-the-bad-and-the-trade-offs) compared Lambda Functions and Lambda MicroVMs and ended with one idea: MicroVMs fit work that needs isolation and a prepared environment. CI jobs fit that description. Each job runs code from a repository, needs a clean machine, and spends time on setup before the first test runs.
 
 Part two runs GitHub Actions jobs on Lambda MicroVMs in two ways. The first is a self-built runner (DIY), where a webhook starts one MicroVM per job. The second is AWS CodeBuild, which added Lambda MicroVM compute in [December 2026](https://aws.amazon.com/about-aws/whats-new/2026/12/codebuild-lambda-microvm-support/). A GitHub-hosted runner serves as the baseline. All three run the same Go job: `go vet`, `go test`, and `go build` on the code from part one.
@@ -120,6 +122,10 @@ Next post runs a Strands agent with a Python sandbox in a MicroVM.
 
 Aight, that’s all. Thanks for reading this post🚀.
 
+## Source Code
+
+<LinkCard url="https://github.com/danielcristho/lambda-microvms/tree/main/github-runner-microvms" />
+
 ## References
 
 - [AWS What's New: AWS CodeBuild now supports Lambda MicroVM compute](https://aws.amazon.com/about-aws/whats-new/2026/12/codebuild-lambda-microvm-support/)
@@ -132,7 +138,3 @@ Aight, that’s all. Thanks for reading this post🚀.
 - [GitHub Docs: Actions runner pricing](https://docs.github.com/en/billing/reference/actions-runner-pricing)
 - [GitHub logo from the GitHub Brand Toolkit](https://brand.github.com/)
 - [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/)
-
-## Source Code
-
-Wanna see the full code? See the repo here: [danielcristho/lambda-microvms](https://github.com/danielcristho/lambda-microvms/tree/main/github-runner-microvms)

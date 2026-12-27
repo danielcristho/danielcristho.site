@@ -242,6 +242,34 @@ To add a new part, write the post with the same `series` value and a later `date
 
 Restart the dev server after you add `series` to a post for the first time (`rm -rf .astro && pnpm dev`).
 
+### Embedding a repository or link
+
+Use the `LinkCard` component to show a preview card in a blog post. Import it near the top of the MDX file, after the frontmatter:
+
+```mdx
+import LinkCard from "../../../components/LinkCard.astro";
+```
+
+For a GitHub repository or folder, pass its URL. The card uses GitHub's repository description and preview image when available:
+
+```mdx
+<LinkCard url="https://github.com/danielcristho/lambda-microvms/tree/main/strands-sandbox-microvms" />
+```
+
+For other URLs, or to customize a card, pass optional `title`, `description`, `image`, and `label` props:
+
+```mdx
+<LinkCard
+  url="https://example.com/project"
+  title="Project title"
+  description="A short description of the project."
+  image="https://example.com/project-preview.png"
+  label="example.com"
+/>
+```
+
+The card links to the URL in a new tab. GitHub metadata is fetched at build time; if that request is unavailable, the card falls back to the repository name and preview image.
+
 ## Common issues
 
 **Analytics not working**: Make sure you're testing on a production build, not the dev server. Analytics are disabled in development.

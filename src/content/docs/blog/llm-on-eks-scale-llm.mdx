@@ -18,6 +18,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1783671470/llm-eks_n0hg9f.png
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 Hi there, it's been 2 months. Back in May, we deployed an LLM on Amazon EKS using vLLM. It gave me a much better understanding of what it takes to serve an LLM in production.
 
 But after getting it up and running, one question kept coming to mind: _What happens when a single GPU isn't enough?_
@@ -724,14 +726,14 @@ What's next? I'm really excited about [Kubeflow](https://github.com/kubeflow/kub
 
 Aight. Thanks for reading this one too, hope you found something useful 🚀
 
-References:
+## Source Code
+
+<LinkCard url="https://github.com/danielcristho/eks-cdk-mlops" />
+
+## References
 
 - [AWS Labs: KubeRay Operator Add-on](https://github.com/awslabs/cdk-eks-blueprints/blob/main/docs/addons/kuberay-operator.md)
 - [KubeRay: Ray on Kubernetes](https://docs.ray.io/en/latest/cluster/kubernetes/index.html)
 - [hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4](https://huggingface.co/hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4)
 - [Flaticon: User Icon](https://www.flaticon.com/free-icon/user_6175043)
 - [TypingMind: LLaMA Model Icon](https://custom.typingmind.com/tools/model-icons/llama)
-
-:::tip[Source Code]
-Wanna see the full code? See the repo here: [danielcristho/eks-cdk-mlops](https://github.com/danielcristho/eks-cdk-mlops)
-:::

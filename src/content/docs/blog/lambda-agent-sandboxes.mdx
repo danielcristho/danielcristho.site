@@ -18,6 +18,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1798007970/strands-bedrock-lambda-cover_xsenfk.png
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 AI agents can write code. Running that code is the risky part. Code from a model can read files, call the network, or loop forever, and nobody reviews it before it runs.
 
 The [first post](https://danielcristho.site/blog/lambda-functions-microvms/) we compared Lambda Functions and MicroVMs. The [second post](https://danielcristho.site/blog/lambda-microvms-as-github-actions/) used MicroVMs as GitHub Actions runners. This post gives a [Strands agent](https://github.com/strands-agents) its own Python sandbox: one MicroVM per chat, no internet access, and a 30-second limit on each run.
@@ -208,6 +210,12 @@ The total cost I spent for this experiment is about $0.44, for about 2 hours.
 
 Aight, that’s all. Thanks for reading this post🚀.
 
+## Source Code
+
+Wanna see the full code? See the repo here:
+
+<LinkCard url="https://github.com/danielcristho/lambda-microvms/tree/main/strands-sandbox-microvms" />
+
 ## References
 
 - [Announcing Lambda MicroVMs](https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/)
@@ -216,7 +224,3 @@ Aight, that’s all. Thanks for reading this post🚀.
 - [Amazon Nova](https://aws.amazon.com/ai/generative-ai/nova/)
 - [AWS Distro for OpenTelemetry](https://aws-otel.github.io/)
 - [Gradio](https://www.gradio.app/)
-
-:::tip[Source Code]
-Wanna see the full code? See the repo here: [danielcristho/lambda-microvms/strands-sandbox-microvms](https://github.com/danielcristho/lambda-microvms/tree/main/strands-sandbox-microvms)
-:::

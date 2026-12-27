@@ -16,6 +16,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1797604402/gopher-lambda-cover_mbykr4.png
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 Have you heard of AWS Lambda? Lambda runs code without a server to manage, and AWS bills per millisecond of use. In June 2026, AWS [launched Lambda MicroVMs](https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/), a new option built on [Firecracker](https://github.com/firecracker-microvm/firecracker). Each MicroVM gets a dedicated VM and an HTTPS endpoint. A MicroVM can suspend and resume with its memory intact.
 
 A series of posts about Lambda MicroVMs starts here. Part one compares Lambda Functions and MicroVMs through a benchmark: cold start, warm latency, concurrency, DynamoDB access, and idle behavior. The goal is not to pick a winner, but to show when each option fits.
@@ -126,6 +128,10 @@ Next: a GitHub Actions runner on MicroVMs, one VM per job.
 
 Aight, that’s all. Thanks for reading this post. This is the beginning of the Lambda MicroVMs series.
 
+## Source Code
+
+<LinkCard url="https://github.com/danielcristho/lambda-microvms/tree/main/functions-microvms-benchmarking" />
+
 ## References
 
 - [AWS Compute Blog: Announcing Lambda MicroVMs: serverless compute environments with VM-level isolation and near-instant startup](https://aws.amazon.com/blogs/compute/announcing-lambda-microvms-serverless-compute-environments-with-vm-level-isolation-and-near-instant-startup/)
@@ -136,7 +142,3 @@ Aight, that’s all. Thanks for reading this post. This is the beginning of the 
 - [Firecracker](https://firecracker-microvm.github.io/)
 - [Go gopher by Renee French (CC BY 4.0)](https://go.dev/blog/gopher)
 - [AWS Architecture Icons](https://aws.amazon.com/architecture/icons/)
-
-:::tip[Source Code]
-Wanna see the full code? See the repo here: [danielcristho/lambda-microvms/functions-microvms-benchmarking](https://github.com/danielcristho/lambda-microvms/tree/main/functions-microvms-benchmarking)
-:::

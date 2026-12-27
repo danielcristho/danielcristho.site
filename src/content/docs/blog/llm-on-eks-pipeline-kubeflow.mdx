@@ -18,6 +18,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1783671470/llm-eks_n0hg9f.png
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 Hi there! 👋🏽 Let's continue this series. In Previous posts, we got a Llama-3.1-8B-Instruct serving on EKS, then I made it autoscale with Ray and Karpenter. This time it's about fine-tuning the model, quantizing it, and pushing it back into the same serving stack, all orchestrated as a repeatable pipeline instead of a one-off script.
 
 ## TL;DR
@@ -284,7 +286,11 @@ The process also involved several practical issues, including outdated image ref
 
 Aight. Thanks for reading this one too, hope you found something useful 🚀
 
-References:
+## Source Code
+
+<LinkCard url="https://github.com/danielcristho/eks-cdk-mlops" />
+
+## References
 
 - [Kubeflow](https://www.kubeflow.org)
 - [Machine Learning with Kubeflow on Amazon EKS with Amazon EFS](https://aws.amazon.com/blogs/storage/machine-learning-with-kubeflow-on-amazon-eks-with-amazon-efs)
@@ -293,7 +299,3 @@ References:
 - [Kubeflow Pipelines manifests (kustomize/cluster-scoped-resources)](https://github.com/kubeflow/pipelines/tree/2.2.0/manifests/kustomize/cluster-scoped-resources)
 - [AWS Labs Kubeflow manifests (RDS + S3 overlay)](https://github.com/awslabs/kubeflow-manifests/tree/main/awsconfigs/apps/pipeline)
 - [Flaticon: User Icon](https://www.flaticon.com/free-icon/user_6175043)
-
-:::tip[Source Code]
-Wanna see the full code? See the repo here: [danielcristho/eks-cdk-mlops](https://github.com/danielcristho/eks-cdk-mlops)
-:::

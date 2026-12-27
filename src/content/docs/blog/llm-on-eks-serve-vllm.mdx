@@ -17,6 +17,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1777643746/llm-eks_n0hg9f.webp
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 Last year, I mentioned that I'm interested in learning how to serve LLMs in production. At first it was just curiosity, but over time I wanted to actually try building something, not just reading about it.
 
 This post is a small step in that direction: serving an LLM using [vLLM](https://github.com/vllm-project/vllm), deployed on [Amazon EKS](https://aws.amazon.com/eks), provisioned the infra using [AWS CDK](https://github.com/aws/aws-cdk), and wrapped into a simple chatbot using [Streamlit](https://github.com/streamlit/streamlit).
@@ -549,11 +551,11 @@ Don't forget to run `cdk destroy --all` when you're done! Leaving an EKS cluster
 
 Aight. Thanks for reading this post, hope you found something useful 🚀
 
-References:
+## Source Code
+
+<LinkCard url="https://github.com/danielcristho/eks-cdk-mlops" />
+
+## References
 
 - [AWS Blog: Serving LLMs using vLLM and Amazon EC2 instances with AWS AI chips](https://aws.amazon.com/blogs/machine-learning/serving-llms-using-vllm-and-amazon-ec2-instances-with-aws-ai-chips)
 - [AWS Blog: Deploy LLMs on Amazon EKS using vLLM Deep Learning Containers](https://aws.amazon.com/blogs/machine-learning/deploy-llms-on-amazon-eks-using-vllm-deep-learning-containers)
-
-:::tip[Source Code]
-Wanna see the full code? See the repo here: [danielcristho/eks-cdk-mlops](https://github.com/danielcristho/eks-cdk-mlops)
-:::

@@ -19,6 +19,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1783671470/llm-eks_n0hg9f.png
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 Hi there! 👋🏽 In the [previous post](/blog/llm-on-eks-pipeline-kubeflow/), a Kubeflow pipeline fine-tuned `Qwen2.5-1.5B-Instruct` with LoRA, quantized the model with AWQ, and pushed the result to S3. But our serving stack did not use that model. vLLM was still serving a Llama model from Hugging Face.
 
 So in this post, we will close that gap. vLLM loads the pipeline's model from S3, every model version gets its own S3 prefix, and switching versions is a Git commit. Argo CD picks up the commit, and KubeRay brings up the new model next to the old one before moving traffic over.
@@ -369,5 +371,6 @@ The pipeline's model is in production now, and getting a model there is a Git co
 This post does not answer whether model B is better than model A. Our demo models have the same weights. In the [next post](/blog/llm-on-eks-hyperparametertuning/), Ray Tune searches the LoRA settings, and we measure a real model B on a Text-to-SQL test set.
 
 :::tip[Source Code]
-Wanna see the full code? See the repo here: [danielcristho/eks-cdk-llm](https://github.com/danielcristho/eks-cdk-llm)
+
+<LinkCard url="https://github.com/danielcristho/eks-cdk-llm" />
 :::

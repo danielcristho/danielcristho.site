@@ -19,6 +19,8 @@ cover:
   image: https://res.cloudinary.com/diunivf9n/image/upload/v1783671470/llm-eks_n0hg9f.png
 ---
 
+import LinkCard from "../../../components/LinkCard.astro";
+
 Hi there! 👋🏽 In the previous posts, the stack serves, scales and fine-tunes `Qwen2.5-1.5B-Instruct` on EKS. Before production, a teammate asked: "what if one Availability Zone breaks, when a new GPU replica takes about 8 minutes to serve traffic?"
 
 So in this post, we will test Amazon Application Recovery Controller (ARC) zonal shift [(ARC Docs)](#references) on this stack. We will also look at the cost of keeping GPUs warm in every AZ, against scaling GPUs to zero.
@@ -286,6 +288,10 @@ Within a minute of the shift, Service traffic left the AZ, and with a warm repli
 
 Next: try `nodeTaintsPolicy: Honor` with Karpenter, and measure what GCS fault tolerance costs for the Ray head.
 
+## Source Code
+
+<LinkCard url="https://github.com/danielcristho/eks-cdk-llm" />
+
 ## References
 
 - [AWS Docs: Zonal shift in ARC](https://docs.aws.amazon.com/r53recovery/latest/dg/arc-zonal-shift.html)
@@ -295,7 +301,3 @@ Next: try `nodeTaintsPolicy: Honor` with Karpenter, and measure what GCS fault t
 - [Amazon Builders' Library: Static stability using Availability Zones](https://aws.amazon.com/builders-library/static-stability-using-availability-zones/)
 - [Kubernetes Docs: Pod Topology Spread Constraints](https://kubernetes.io/docs/concepts/scheduling-eviction/topology-spread-constraints/)
 - [Ray Docs: GCS fault tolerance in KubeRay](https://docs.ray.io/en/latest/cluster/kubernetes/user-guides/kuberay-gcs-ft.html)
-
-:::tip[Source Code]
-Wanna see the full code? See the repo here: [danielcristho/eks-cdk-llm](https://github.com/danielcristho/eks-cdk-llm)
-:::
