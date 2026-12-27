@@ -1,0 +1,24 @@
+---
+title: "Limits in a Tool Description Can Stop the Model"
+date: 2026-12-23
+description: A tool description that said the sandbox had no internet made the model refuse to call the tool at all.
+trivia:
+  q: "An agent refuses to run harmless code and never calls the `run_python` tool. The tool description says the sandbox has no internet. What is going on?"
+  a: "The model reads the limit as a reason not to try. Describe what the sandbox has, and tell the agent to run the code even when it may fail."
+template: splash
+---
+
+An agent on Bedrock had a `run_python` tool backed by a sandbox. The tool description said the sandbox had no internet access.
+
+Nova Pro read that as a reason to refuse. A request to print `socket.gethostname()` and `os.uname()` got a reply that the sandbox did not support those modules, with no tool call.
+
+Two changes fixed it:
+
+- The tool description now says what the sandbox has: Linux with the full Python standard library.
+- The system prompt asks the agent to run the code even when the code may fail.
+
+The same request then ran, and the kernel name ended in `.microvm`.
+
+The fix did not cover every case. Nova still refused `requests.get`, `boto3`, and `while True: pass`. The limits themselves live in the setup, not in the prompt: the VPC has no route out, and the executor stops each run after 30 seconds.
+
+Seen in [MicroVMs as AI Agent Sandboxes](/blog/lambda-agent-sandboxes/).

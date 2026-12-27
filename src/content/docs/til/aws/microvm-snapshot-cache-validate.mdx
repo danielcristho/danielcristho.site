@@ -1,0 +1,19 @@
+---
+title: "A Snapshot Cache Is Not Warm Until Something Reads It"
+date: 2026-12-20
+description: A MicroVM loads its disk from the snapshot as files get read, so a cache in the image stays cold until the /validate hook reads it.
+trivia:
+  q: "A Go cache is baked into a Lambda MicroVM image, yet `go vet` spends 51 s of real time on 2 s of CPU work. Why?"
+  a: "The MicroVM loads disk from the snapshot as files get read. Read every cache file in the `/validate` hook, so Lambda prefetches those parts on each start."
+template: splash
+---
+
+A GitHub Actions runner on a Lambda MicroVM had the Go caches inside its snapshot. The first jobs still took 45 to 63 s, with `go vet` at 26 to 37 s.
+
+A debug step showed only 4 packages compiled, so the cache worked. The same step took 51.6 s of real time and 2.2 s of CPU time. The job was waiting on disk.
+
+A MicroVM loads its disk from the snapshot as files get read. The `/validate` hook decides which parts Lambda prefetches on each start.
+
+The fix: a `/validate` step that reads every file in the Go caches. The step adds 11 to 15 s to the image build. After that, the debug step took 6.1 s and the whole job 8 s.
+
+Seen in [MicroVMs as GitHub Actions Runners](/blog/lambda-microvms-as-github-actions/).

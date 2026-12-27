@@ -138,7 +138,7 @@ const graph = {
   <div class="sky-caption">
     {
       chart.map((c) => (
-        <div hidden data-sky={c.short}>
+        <div hidden data-sky={c.short} data-topic={c.topic}>
           <b>{c.short}</b>
           <span class="sky-key-names">
             {(
@@ -457,12 +457,13 @@ const graph = {
     ];
     const wrap = view.closest<HTMLElement>(".graph-wrap");
 
-    function pickSky(name: string | null) {
+    // by topic, not by name: one constellation can draw more than one topic
+    function pickSky(topic: string | null) {
       skyEls.forEach((g) =>
-        g.classList.toggle("picked", g.dataset.sky === name)
+        g.classList.toggle("picked", g.dataset.topic === topic)
       );
-      panels.forEach((el) => (el.hidden = el.dataset.sky !== name));
-      wrap?.classList.toggle("picking", name !== null);
+      panels.forEach((el) => (el.hidden = el.dataset.topic !== topic));
+      wrap?.classList.toggle("picking", topic !== null);
     }
 
     function syncSky() {
@@ -477,7 +478,7 @@ const graph = {
 
     for (const g of skyEls) {
       const hit = () =>
-        pickSky(g.classList.contains("picked") ? null : g.dataset.sky!);
+        pickSky(g.classList.contains("picked") ? null : g.dataset.topic!);
       g.addEventListener("click", hit);
       g.addEventListener("keydown", (event: KeyboardEvent) => {
         if (event.key === "Enter" || event.key === " ") {

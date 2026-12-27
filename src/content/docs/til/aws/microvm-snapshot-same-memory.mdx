@@ -1,0 +1,19 @@
+---
+title: "Every MicroVM Starts with the Same Memory"
+date: 2026-12-19
+description: Values created at startup live in the snapshot, so every MicroVM from one image gets the same random ID.
+trivia:
+  q: "An app creates a random ID at startup. Every Lambda MicroVM from the same image reports the same ID. Why?"
+  a: "Startup ran once, before the snapshot. Every MicroVM restores that memory. Create random values again in the `/run` hook."
+template: splash
+---
+
+Lambda builds a MicroVM image by starting the app, waiting for the `/ready` hook, and taking a snapshot of memory and disk. `RunMicrovm` restores that snapshot, so init code does not run again.
+
+The app created a random ID at startup to detect lost state. Because the ID lived in the snapshot, every MicroVM from one image had the same ID.
+
+The fix: replace the value in the `/run` hook, which runs after restore. Anything random in memory, such as seeds, tokens, or UUIDs, needs a new value there.
+
+Even with the hook, 2 of 20 idle trials returned the snapshot ID on the first request. AWS docs say traffic starts after `/run` returns, and the cause is not clear yet.
+
+Seen in [Lambda Functions vs. MicroVMs](/blog/lambda-functions-microvms/).

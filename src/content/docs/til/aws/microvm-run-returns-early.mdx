@@ -1,0 +1,17 @@
+---
+title: "RunMicrovm Returns Before the Endpoint Is Ready"
+date: 2026-12-18
+description: The RunMicrovm call finishes in about 140 ms, but the endpoint fails requests for about another second.
+trivia:
+  q: "`RunMicrovm` returns in about 140 ms, and the first request to the endpoint fails. What should the client do?"
+  a: "Retry until the first 200. The endpoint needs about another second after the API call returns."
+template: splash
+---
+
+`RunMicrovm` restores a MicroVM from its snapshot and returns the endpoint. The API call took about 140 ms.
+
+Requests to the endpoint still failed for about another second. A successful API call does not mean the app inside can answer yet.
+
+The fix is on the client: retry until the first HTTP 200, and count that moment as the start time, not the API response.
+
+Seen in [Lambda Functions vs. MicroVMs](/blog/lambda-functions-microvms/).

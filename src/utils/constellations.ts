@@ -26,12 +26,16 @@ export const constellations: Constellation[] = [
     note: "Nine stars in Rangi Mātāmua's reading, seven in most other accounts.",
     sources: [
       {
-        label: "AUT, the nine whetū of Matariki",
-        url: "https://aut.ac.nz/about/maori/matariki/the-9-whetu-stars-of-matariki",
+        label: "Hōkūleʻa, Hawaiian star lines",
+        url: "https://worldwidevoyage.hokulea.com/education-at-sea/polynesian-non-instrument-wayfinding/hawaiian-star-lines/",
       },
       {
-        label: "Byak names, Wolne Media",
-        url: "https://wolnemedia.net/astronomiczna-wiedza-zeglarskiego-ludu-biak/",
+        label: "Byak names, Rumbekwan & Yabdi 2018",
+        url: "https://lppm.uncen.ac.id/wp-content/uploads/2022/04/4.-FKIP-ALBERT-OK.pdf",
+      },
+      {
+        label: "Manoa Heritage Center Hawaiian Star Lines, 2022",
+        url: "https://www.manoaheritagecenter.org/wp-content/uploads/2022/02/Hawaiian-Star-Lines-and-Names-for-Stars.pdf",
       },
     ],
     stars: [
@@ -69,11 +73,15 @@ export const constellations: Constellation[] = [
     sources: [
       {
         label: "Hōkūleʻa, Hawaiian star lines",
-        url: "https://worldwidevoyage.hokulea.com/education-at-sea/polynesian-navigation/polynesian-non-instrument-wayfinding/hawaiian-star-lines/",
+        url: "https://worldwidevoyage.hokulea.com/education-at-sea/polynesian-non-instrument-wayfinding/hawaiian-star-lines/",
       },
       {
-        label: "Byak names, Rumbekwan & Yabdi 2018",
+        label: "Byak names, Rumbekwan \u0026 Yabdi 2018",
         url: "https://lppm.uncen.ac.id/wp-content/uploads/2022/04/4.-FKIP-ALBERT-OK.pdf",
+      },
+      {
+        label: "Manoa Heritage Center Hawaiian Star Lines, 2022",
+        url: "https://www.manoaheritagecenter.org/wp-content/uploads/2022/02/Hawaiian-Star-Lines-and-Names-for-Stars.pdf",
       },
     ],
     stars: [
@@ -99,11 +107,15 @@ export const constellations: Constellation[] = [
     sources: [
       {
         label: "Hōkūleʻa, Hawaiian star lines",
-        url: "https://worldwidevoyage.hokulea.com/education-at-sea/polynesian-navigation/polynesian-non-instrument-wayfinding/hawaiian-star-lines/",
+        url: "https://worldwidevoyage.hokulea.com/education-at-sea/polynesian-non-instrument-wayfinding/hawaiian-star-lines/",
       },
       {
-        label: "Byak names, Rumbekwan & Yabdi 2018",
+        label: "Byak names, Rumbekwan \u0026 Yabdi 2018",
         url: "https://lppm.uncen.ac.id/wp-content/uploads/2022/04/4.-FKIP-ALBERT-OK.pdf",
+      },
+      {
+        label: "Manoa Heritage Center Hawaiian Star Lines, 2022",
+        url: "https://www.manoaheritagecenter.org/wp-content/uploads/2022/02/Hawaiian-Star-Lines-and-Names-for-Stars.pdf",
       },
     ],
     stars: [
@@ -181,8 +193,8 @@ export const constellations: Constellation[] = [
         url: "https://teara.govt.nz/en/southern-cross",
       },
       {
-        label: "Pasefika, Pacific names for Crux",
-        url: "https://pasefika.com/Art/painting/127/apisapaSumu/pa/Sumu%20-oil%20-painting",
+        label: "Pasefika, Pacific names for Crux, 2022",
+        url: "https://www.manoaheritagecenter.org/wp-content/uploads/2022/02/Hawaiian-Star-Lines-and-Names-for-Stars.pdf",
       },
     ],
     stars: [
@@ -198,13 +210,14 @@ export const constellations: Constellation[] = [
   },
 ];
 
-/* The TIL graph is drawn on a 600×300 canvas, 
-so these are the pixel coordinates of the constellation slots. */
+/* Reduce overlap */
 export const slots: [number, number, number][] = [
-  [58, 28, 112],
-  [596, 44, 132],
-  [556, 196, 148],
-  [52, 206, 140],
-  [300, 18, 120],
-  [300, 252, 120],
+  [40, 24, 120],
+  [230, 24, 120],
+  [420, 24, 120],
+  [610, 24, 120],
+  [40, 200, 120],
+  [230, 200, 120],
+  [420, 200, 120],
+  [610, 200, 120],
 ];

@@ -1,0 +1,25 @@
+---
+title: "Karpenter's IMDS Hop Limit Blocks Pods"
+date: 2026-10-31
+description: Karpenter launches nodes with an IMDSv2 hop limit of 1, so pods cannot reach the node role through IMDS.
+trivia:
+  q: "An init container runs `aws s3 sync` on a Karpenter node and cannot find credentials. The node role can read the bucket. Why?"
+  a: "Karpenter sets the IMDSv2 hop limit to 1. A pod is one network hop behind the node, so the IMDS token response never reaches the pod. Set `httpPutResponseHopLimit: 2` in the `EC2NodeClass`."
+template: splash
+---
+
+An init container pulled a model from S3 with `aws s3 sync`, and the first run failed: no credentials.
+
+The pod gets AWS access from the node's IAM role, through the instance metadata service (IMDS). Karpenter launches nodes with IMDSv2 and a hop limit of 1. A pod sits one network hop behind the node, so the IMDS token response does not reach the pod.
+
+The fix is one line in the `EC2NodeClass`:
+
+```python
+"metadataOptions": {"httpTokens": "required", "httpPutResponseHopLimit": 2},
+```
+
+After that, the sync pulled 9 files (1.6 GB) in 6 seconds.
+
+A role per service account (IRSA or EKS Pod Identity) is the stricter option. For a bucket that the nodes read anyway, the node role is enough.
+
+Seen in [Switching Models with Argo CD](/blog/llm-on-eks-gitops/).

@@ -6,6 +6,7 @@ const labels: Record<string, string> = {
   aws: "AWS",
   "aws-solution-architect": "AWS Solutions Architect",
   cicd: "CI/CD",
+  "ai-agents": "AI Agents",
 };
 
 export function tilTopic(id: string): string | undefined {
