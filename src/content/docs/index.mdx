@@ -68,6 +68,7 @@ hero:
         .homepage-hero {
           text-align: left;
           width: 100%;
+          max-width: 44rem;
           margin-left: 0 !important;
           padding-left: 0 !important;
         }
@@ -178,6 +179,56 @@ hero:
         .social-link:hover span {
           text-decoration-color: currentColor;
         }
+        @media (max-width: 640px) {
+          .hero:has(.homepage-hero) .copy {
+            width: 100%;
+            align-items: flex-start;
+            text-align: left;
+          }
+          main .hero:has(.homepage-hero) h1 {
+            width: 100%;
+            margin-bottom: 0.75rem !important;
+            font-size: clamp(2rem, 9vw, 2.5rem) !important;
+            line-height: 1.1 !important;
+            text-align: left !important;
+          }
+          .hero:has(.homepage-hero) .tagline {
+            width: 100%;
+            margin: 0 !important;
+            text-align: left;
+          }
+          .welcome-text {
+            margin: 0 0 0.65rem;
+          }
+          .welcome-title {
+            background: none;
+            color: var(--sl-color-text-accent);
+            font-size: 0.9rem;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            -webkit-text-fill-color: currentColor;
+            animation: none;
+          }
+          .hero-description {
+            line-height: 1.55;
+            margin-bottom: 1.25rem;
+          }
+          .action-buttons {
+            gap: 0.65rem;
+            margin-bottom: 1.25rem;
+          }
+          .action-btn {
+            flex: 1 1 140px;
+            min-width: 0;
+            padding: 0.7rem 0.75rem;
+          }
+          .social-section {
+            margin-top: 1.25rem;
+          }
+          .social-links {
+            gap: 0.75rem;
+          }
+        }
       </style>
     </div>
 ---
@@ -187,10 +238,7 @@ import FloatingImages from "../../../src/components/FloatingImages.astro";
 <FloatingImages />
 
 <style is:global>{`
-  /* SCOPE TO SPLASH PAGES ONLY to avoid breaking blog/search */
-  [data-template="splash"] .hero h1,
-  [data-template="splash"] .page-title,
-  [data-template="splash"] [data-theme] .hero h1 {
+  .hero:has(.homepage-hero) h1 {
     font-size: clamp(3rem, 10vw, 4.2rem) !important;
     font-weight: 700 !important;
     margin-bottom: 0.25rem !important;
@@ -198,17 +246,16 @@ import FloatingImages from "../../../src/components/FloatingImages.astro";
     padding: 0 !important;
     line-height: 1.1 !important;
     text-align: left !important;
-    color: var(--sl-color-white) !important;
+    color: var(--sl-color-text) !important;
   }
-  /* RESET Starlight constraints for Splash */
-  [data-template="splash"] .hero {
+  .hero:has(.homepage-hero) {
     display: flex;
     flex-direction: column;
     align-items: flex-start !important;
     text-align: left !important;
     padding-inline-start: 0 !important;
   }
-  [data-template="splash"] .tagline {
+  .hero:has(.homepage-hero) .tagline {
     width: 100%;
     margin-top: 0 !important;
     margin-left: 0 !important;
