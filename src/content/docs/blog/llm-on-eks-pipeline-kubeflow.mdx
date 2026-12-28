@@ -48,8 +48,6 @@ Here's how the pieces fit together. The diagram covers the whole flow: deploying
 
 ![Pipeline](https://res.cloudinary.com/diunivf9n/image/upload/v1793009255/pipeline_uefyfj.webp)
 
-> Click the image to zoom in.
-
 Everything runs on the same EKS cluster as before. Karpenter still creates GPU nodes on demand using the same g4dn.xlarge NodePool for vLLM autoscaling.
 
 The new part is Kubeflow Pipelines, installed without the full Kubeflow platform. It uses RDS for metadata and S3 for artifact storage instead of the default in-cluster MySQL and MinIO.

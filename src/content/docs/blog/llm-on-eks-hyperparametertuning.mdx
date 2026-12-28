@@ -63,8 +63,6 @@ Questions 1 and 2 need two pipeline runs with the same data, the same test set a
 
 ![Two runs: the old settings as one trial, and six trials with the old settings as one of them.](https://res.cloudinary.com/diunivf9n/image/upload/v1794756963/llm-eks-sql-two-runs.webp)
 
-> Click the image to zoom in.
-
 - **`sql-baseline`** (`num_trials=1`): Ray Tune runs the old settings alone, and the pipeline fine-tunes with the old settings. The score answers question 1.
 - **`sql-tuned`** (`num_trials=6`): Ray Tune runs the old settings plus 5 configs from the search space, and ASHA can stop weak trials early. The pipeline fine-tunes with the best config. Comparing this score with `sql-baseline` answers question 2.
 

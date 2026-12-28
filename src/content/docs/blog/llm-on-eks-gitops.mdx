@@ -44,8 +44,6 @@ Here is the full picture. A developer deploys the infrastructure with CDK and ru
 
 ![LLM on EKS, from pipeline to GitOps rollout.](https://res.cloudinary.com/diunivf9n/image/upload/v1794235102/llm-eks-architecture.webp)
 
-> Click the image to zoom in.
-
 ## Serving the Model from S3
 
 In the [serving post](/blog/llm-on-eks-serve-vllm/), vLLM downloaded the model from Hugging Face on first boot. Now the model comes from our own S3 bucket. Each GPU worker in the RayService has an init container that copies the model before the Ray worker starts:
@@ -103,8 +101,6 @@ Switching from A to B starts with a commit. Argo CD checks Git every 30 seconds,
 To roll back, `git revert` the commit. And if someone edits the RayService by hand, Argo CD puts the RayService back to what Git says.
 
 ![Switching models with one commit.](https://res.cloudinary.com/diunivf9n/image/upload/v1794235108/llm-eks-gitops.webp)
-
-> Click the image to zoom in.
 
 ### Why the Model Lives in `rayClusterConfig`
 

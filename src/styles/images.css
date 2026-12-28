@@ -32,21 +32,55 @@ img {
   margin-top: 0;
 }
 
-/* Styling for the image zoom button */
-.starlight-image-zoom-control {
-  display: block !important;
-  background: rgba(255, 255, 255, 0.9) !important;
-  border: 1px solid rgba(0, 0, 0, 0.1) !important;
-  border-radius: 4px !important;
-  padding: 4px !important;
-  cursor: pointer !important;
-  list-style-type: none !important;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+starlight-image-zoom-zoomable .starlight-image-zoom-control {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border: 1px solid rgba(0, 0, 0, 0.12) !important;
+  border-radius: 50% !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16) !important;
+  clip: auto !important;
+  color: #26352c !important;
+  display: grid !important;
+  height: 40px !important;
+  inset: 12px 12px auto auto !important;
   margin: 0 !important;
+  opacity: 0;
+  overflow: visible !important;
+  padding: 10px !important;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+  width: 40px !important;
+  z-index: 1;
 }
 
-.starlight-image-zoom-control:hover {
+starlight-image-zoom-zoomable .starlight-image-zoom-control svg {
+  height: 100%;
+  width: 100%;
+}
+
+starlight-image-zoom-zoomable:hover .starlight-image-zoom-control,
+starlight-image-zoom-zoomable:focus-within .starlight-image-zoom-control {
+  opacity: 1;
+}
+
+starlight-image-zoom-zoomable .starlight-image-zoom-control:hover {
   background: white !important;
-  border-color: rgba(0, 0, 0, 0.2) !important;
-  transform: scale(1.1);
+  transform: scale(1.08);
+}
+
+starlight-image-zoom-zoomable .starlight-image-zoom-control:focus-visible {
+  outline: 2px solid var(--sl-color-accent) !important;
+  outline-offset: 2px;
+}
+
+@media (hover: none), (pointer: coarse) {
+  starlight-image-zoom-zoomable .starlight-image-zoom-control {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  starlight-image-zoom-zoomable .starlight-image-zoom-control {
+    transition: none;
+  }
 }

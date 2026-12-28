@@ -61,8 +61,6 @@ During a shift away from `us-east-1a`, the Service sends requests to the replica
 
 ![Two AZs during a zonal shift away from us-east-1a.](https://res.cloudinary.com/diunivf9n/image/upload/v1794756613/llm-eks-arc-two-az.webp)
 
-> Click the image to zoom in.
-
 ## Static Stability and Scale to Zero
 
 In the [scaling post](/blog/llm-on-eks-scale-llm/), GPU nodes went to zero when nobody was chatting. That costs nothing while idle, but the first request after a quiet hour waits about 8 minutes for Karpenter to launch a node and vLLM to load the model.
