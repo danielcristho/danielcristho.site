@@ -54,14 +54,14 @@ API Gateway WebSocket APIs with Lambda and DynamoDB can run a chat app too. With
 
 The architecture has three layers. The frontend serves the app and signs users in, the control plane manages groups, and the rooms layer runs one MicroVM per group plus a shared lobby.
 
-![Architecture](https://res.cloudinary.com/diunivf9n/image/upload/v1798288106/architecture_xtcep8.png)
-
 1. The browser loads the Flet app from Amplify.
 2. The user signs in with Cognito and gets an ID token.
 3. The app calls the API to join a room.
 4. The API finds or starts the MicroVM for that room, and returns an endpoint and a token.
 5. The browser opens a WebSocket to the MicroVM.
 6. Files go from the browser to S3.
+
+![Architecture](https://res.cloudinary.com/diunivf9n/image/upload/v1798288106/architecture_xtcep8.png)
 
 DynamoDB stores groups, members, and the MicroVM ID of each room. No chat message goes there. The table below holds one group with one member, plus the lobby.
 
@@ -85,7 +85,7 @@ A new user creates an account first:
 
 ![Sign up form](https://res.cloudinary.com/diunivf9n/image/upload/v1798288182/signup-form_aupwgq.png)
 
-After sign-in, everyone lands in the lobby. Here, two users say hi from two browser windows:
+After sign-in, everyone goes to the lobby. Here, two users say hi from two browser windows:
 
 ![Lobby with two users](https://res.cloudinary.com/diunivf9n/image/upload/v1798288182/lobby_x06wse.png)
 
@@ -109,7 +109,7 @@ The logs show one MicroVM per room. Both users join the lobby on `microvm-b0cd..
 
 ### WebSocket from the browser
 
-A MicroVM endpoint expects an auth token. Browsers can't add headers to a WebSocket, so the token travels as a subprotocol:
+A MicroVM endpoint expects an auth token. Browsers can't add headers to a WebSocket, so the token is passed as a subprotocol:
 
 ```python title="web/ws_client.py"
 protocols = to_js([
@@ -149,7 +149,7 @@ In the next screenshot, two users share a group. One asks for a report, and the 
 
 ![Group chat with a file](https://res.cloudinary.com/diunivf9n/image/upload/v1798288688/group_okygsr.png)
 
-The PDF or upload files go to S3 bucket:
+The PDF or uploaded files go to the S3 bucket:
 
 ![Uploaded file in S3](https://res.cloudinary.com/diunivf9n/image/upload/v1798288689/s3_fgompo.png)
 
@@ -245,7 +245,7 @@ A MicroVM per room keeps the code simple. Chat history is stored in a `deque`, w
 
 The trade-off is durability. Use MicroVM memory for state that a room can afford to lose, such as a casual game or a short chat. Store anything that needs to persist in a database.
 
-Aight, that’s all. Thanks for reading this post🚀.
+Aight, that's all. Thanks for reading this post! 🚀 If you have any ideas, feedback, or suggestions, feel free to drop them in the comments below.
 
 ## References
 
