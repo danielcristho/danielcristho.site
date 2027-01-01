@@ -1,0 +1,127 @@
+---
+title: "2026 in Review"
+date: 2026-12-31
+excerpt: A small retrospective of this year. 2026 was a quiet year for me. It didn't move fast, and it wasn't very linear. But many things happened.
+description: A short personal reflection on writing, finishing my thesis, working in infrastructure, and slowing down.
+type: blog
+tags:
+  - Personal
+  - Reflection
+authors:
+  - danielcristho
+cover:
+  alt: Port Numbay. Morning
+  image: https://res.cloudinary.com/diunivf9n/image/upload/v1794242155/kalgun_ozlhdg.png
+---
+
+A small retrospective of this year.
+
+The cover is just a river near my house, with a field nearby where my friends and I used to play football in the evenings. After playing, we'd stop by the river to wash our feet before heading home. It was also our favorite weekend hangout spot, where we'd sometimes pick [bamboo shoots](https://www.healthline.com/nutrition/are-bamboo-shoots-good-for-you) to cook later. 😂🤙🏾
+
+With the recent fires that made the news, this spot near my house was actually one of the places at risk of burning too. It's one of those places worth protecting and taking care of, so we can keep enjoying it and the simple things it gives us.
+
+Okay, back to the topic...
+
+This year wasn't loud or fast, but looking back, quite a lot happened. Here's a quick look at what I worked on, what I learned, and what's next.
+
+## Open Source
+
+2026 started with a few contributions to [Render Engine](https://github.com/render-engine), a static site generator written in Python. Worked on several repos, updated documentation, added CI/CD, etc.
+
+<figure style={{ margin: "3.5rem 0" }}>
+  <div
+    style={{
+      display: "grid",
+      gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+      gap: "1rem",
+      alignItems: "center",
+    }}
+  >
+    <img
+      src="https://res.cloudinary.com/diunivf9n/image/upload/v1798800841/re_2.png"
+      alt="Merged pull requests in render-engine-cli."
+      style={{ width: "100%", height: "auto", margin: 0 }}
+    />
+    <img
+      src="https://res.cloudinary.com/diunivf9n/image/upload/v1798800843/re_3.png"
+      alt="Merged pull request in render-engine."
+      style={{ width: "100%", height: "auto", margin: 0 }}
+    />
+    <img
+      src="https://res.cloudinary.com/diunivf9n/image/upload/v1798800839/re_1.png"
+      alt="Merged pull request in render-engine-api."
+      style={{ width: "100%", height: "auto", margin: 0 }}
+    />
+  </div>
+  <figcaption
+    style={{
+      marginTop: "0.75rem",
+      fontSize: "0.875rem",
+      textAlign: "center",
+      color: "var(--sl-color-gray-3)",
+    }}
+  >
+    Pull requests in render-engine-cli, render-engine, and render-engine-api.
+    Click to zoom.
+  </figcaption>
+</figure>
+
+Another one is the [Black Python Devs](https://github.com/BlackPythonDevs/blackpythondevs.github.io) repo website. This time, I worked on its CI/CD pipeline, updated some documentation, and adjusted the unit tests to run with Playwright.
+
+![The contributors page of the Black Python Devs website.](https://res.cloudinary.com/diunivf9n/image/upload/v1798800837/bpd.png)
+
+Near the end of this year, we launched our project in [Papua Open Source (POS)](https://github.com/papuaopensource) called [Mambruk](https://github.com/papuaopensource/mambruk). It's a URL shortener and link-in-bio platform. Live at: https://mambr.uk. We're still workin on this project and will bring something new next year.
+
+![Mambruk landing page](https://res.cloudinary.com/diunivf9n/image/upload/v1798797043/Screenshot_from_2027-01-01_16-47-55_oqukrh.png)
+
+What I got from contributing to open source is getting to interact with people I probably wouldn't have met otherwise. Through these projects, I got to know a few people from different places, learn how they work together, and get little glimpses of their cultures. It's interesting how a small pull request can sometimes lead to conversations with people on the other side of the world.
+
+It made me realize how big the tech community actually is, and yet a simple commit can make it feel a lot smaller. In the end, those little interactions are probably the best thing I got out of contributing this year.
+
+I guess that's one of the nice things about open source. You don't always know who you'll meet along the way.
+
+## Writing
+
+Looking back, writing in series helped me stay consistent and actually finish learning a topic instead of jumping straight to the next shiny thing. Breaking a big topic into smaller posts also made it easier to ship them and kept learning fun. And I like that it turned out to be a mix of hands-on AWS experiments and honest reflections. Writing helps me make sense of both the tech and the mindset behind it.
+
+I promised to continue the Kubernetes series, but I didn't write a single post for it 😄. Instead, most of my posts this year were heavily focused on AWS, covering LLMs on EKS, Lambda MicroVMs, and CDK. Maybe it's because I got accepted as an AWS Community Builder. So this time, I probably won't make too many promises about what I'll experiment with or write next. Just let it flow.
+
+Looking ahead, I'm interested in exploring Agentic AI, EKS, or GPU infrastructure. I'd like to write more posts based on experiments in a local lab, unlike this year where almost everything was done on AWS.
+
+## Work, Study (Research) and Repeat
+
+Last year, I applied for a few jobs but kept getting rejected without any clear reason. Then my advisor offered me a chance to continue into a master's program, and I took it. Since starting, I've gone through a few experiences that changed how I think and made me more structured. Right now, I'm working on some research for my master's, mainly around distributed systems and GPU/AI infrastructure. I also got a part-time job at an environmental NGO focused on plastic recycling.
+
+## Launch New Page
+
+A new page launched this year: [**/buyakhala**](/locked) (which means _"calm water"_ in our language, Sentani). I've wanted to write about politics, social issues, and similar topics all this time. Just doing a little research and putting some thoughts into writing. Issues that are close to me and maybe things I've experienced myself. So, if you're close to me, I think you already know what I want to talk about. 🤫
+
+I've seen a few friends who like writing about political issues get doxxed by some people, and I don't like that kind of approach to counter someone's views or opinions. So for now, and for the next few years, I want to keep this page private so only people I approve can access it.
+
+## What's Next?
+
+I don't have everything figured out yet, but I want to keep learning, experimenting, and writing. My main goal is to find a good balance between my master's research, my job, and open source. I'm especially interested in projects closer to my field, like Kubernetes, Cilium, AWS, etc. I'd love to contribute to them and learn from the people I meet along the way, even if it's just something small that might not seem "WOW" at first, as long as it still matters.
+
+I also want to pay more attention to sustainability and climate issues over the next few years, especially how they connect to AI and GPU infrastructure, along with broader issues like El Niño. I'm really grateful for the chance to work at a green NGO, because it's a space I want to focus on more going forward.
+
+This year brought a lot of rejections and failures, but I just kept trying to learn and improve from them. You can plan all you want, and honestly not everything is in our control. Maybe that's okay. Sometimes you just have to adapt, show up, and do the work with what you have.
+
+## Closing
+
+I'll leave this year with a few lyrics from J. Cole's January 28th. It said:
+
+{/* prettier-ignore */}
+<figure style={{ margin: "2.5rem 0", textAlign: "center" }}>
+  <blockquote style={{ border: "none", padding: 0, margin: "0 auto", maxWidth: "34rem", fontSize: "clamp(1.3rem, 4vw, 1.75rem)", fontWeight: 800, lineHeight: 1.3, textTransform: "uppercase", textWrap: "balance", color: "var(--sl-color-white)" }}>“Don't let 'em taint your soul<br />If you believe in God<br />One thing's for sure<br />If you ain't aim too high<br />Then you aim too low”</blockquote>
+  <figcaption style={{ marginTop: "0.75rem", fontSize: "1.1rem", fontStyle: "italic", color: "var(--sl-color-text-accent)" }}>- J. Cole, January 28th</figcaption>
+</figure>
+
+It taught me to protect my peace, stay true to myself, and never lower my goals just because things get hard.
+
+I don't think I have everything figured out yet. There are still things I want to learn, things I want to build, and probably a few things I'll have to figure out along the way.
+
+Nothing too dramatic. Just steady progress.
+
+Huge thanks for taking time to read my review of this year. Good luck in 2027.
+
+**HELEM FOI!**
