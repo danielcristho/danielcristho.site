@@ -132,4 +132,154 @@ hero:
 
 import Subscribe from "../../components/Subscribe.astro";
 
+## Also Writing On
+
+<div class="writing-grid">
+  <a
+    class="writing-card"
+    href="https://builder.aws.com/community/@danielcristho19?tab=articles"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    <div class="writing-card-img writing-card-img--aws">
+      <span>AWS Builder Center</span>
+    </div>
+    <div class="writing-card-body">
+      <div class="writing-card-title">AWS Builder Center</div>
+      <div class="writing-card-desc">
+        My AWS Community Builder articles on cloud, EKS, and infrastructure.
+      </div>
+      <div class="writing-card-footer">
+        <span class="writing-card-host">builder.aws.com</span>
+        <span class="writing-card-btn">Visit →</span>
+      </div>
+    </div>
+  </a>
+
+  <a
+    class="writing-card"
+    href="https://medium.com/@danielpepuho"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    <div class="writing-card-img writing-card-img--medium">
+      <span>Medium</span>
+    </div>
+    <div class="writing-card-body">
+      <div class="writing-card-title">Medium</div>
+      <div class="writing-card-desc">
+        Technical articles and notes on cloud, DevOps, and Kubernetes.
+      </div>
+      <div class="writing-card-footer">
+        <span class="writing-card-host">medium.com</span>
+        <span class="writing-card-btn">Visit →</span>
+      </div>
+    </div>
+  </a>
+</div>
+
+<style>{`
+  .hero {
+    padding-bottom: 1rem !important;
+  }
+  .sl-markdown-content h2#also-writing-on {
+    margin-top: 0 !important;
+  }
+  .writing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.25rem;
+    margin: 1rem 0 1.5rem;
+  }
+  .writing-card {
+    display: flex;
+    flex-direction: column;
+    text-decoration: none;
+    color: inherit;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: var(--sl-color-bg);
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .writing-card:hover {
+    border-color: var(--sl-color-accent);
+    transform: translateY(-2px);
+  }
+  .writing-card-img {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--sl-color-gray-6);
+  }
+  .writing-card-img--aws {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #232f3e 0%, #37475a 60%, #ff9900 160%);
+    color: #ffffff;
+    font-weight: 800;
+    font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+    letter-spacing: -0.02em;
+  }
+  .writing-card-img--medium {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #191919 0%, #2b2b2b 100%);
+    color: #ffffff;
+    font-family: Georgia, "Times New Roman", serif;
+    font-weight: 700;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    letter-spacing: -0.02em;
+  }
+  .writing-card-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    margin: 0;
+  }
+  .writing-card-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 1rem 1.125rem;
+    gap: 0.5rem;
+  }
+  .writing-card-title {
+    font-weight: 700;
+    font-size: 1rem;
+    line-height: 1.35;
+    color: var(--sl-color-white);
+  }
+  .writing-card-desc {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--sl-color-gray-2);
+    flex: 1;
+  }
+  .writing-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--sl-color-gray-6);
+  }
+  .writing-card-host {
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+  }
+  .writing-card-btn {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    border: 1px solid var(--sl-color-accent-high);
+    background: var(--sl-color-accent-low);
+  }
+`}</style>
+
 <Subscribe />
