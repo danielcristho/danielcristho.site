@@ -45,3 +45,16 @@ const ogImageUrl = new URL(`/og/${ogId}.png`, Astro.site);
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:image" content={ogImageUrl.href} />
 <meta name="author" content="Daniel Pepuho" />
+
+<script is:inline>
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll("nav.sidebar details").forEach((details) => {
+      const label = details
+        .querySelector(":scope > summary")
+        ?.textContent?.trim();
+      if (label === "Archive") {
+        details.removeAttribute("open");
+      }
+    });
+  });
+</script>
