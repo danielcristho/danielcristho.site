@@ -216,10 +216,55 @@ import Subscribe from "../../components/Subscribe.astro";
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, #232f3e 0%, #37475a 60%, #ff9900 160%);
+    background-color: #0d0d0d;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(135deg, #c946ff 0%, #c946ff 100%),
+      linear-gradient(135deg, #5b21b6 0%, #5b21b6 100%),
+      linear-gradient(135deg, #2563eb 0%, #2563eb 100%),
+      linear-gradient(135deg, #f97316 0%, #f97316 100%),
+      linear-gradient(135deg, #22c55e 0%, #22c55e 100%),
+      linear-gradient(135deg, #22c55e 0%, #22c55e 100%),
+      linear-gradient(135deg, #c946ff 0%, #c946ff 100%),
+      linear-gradient(135deg, #f97316 0%, #f97316 100%);
+    background-size:
+      24px 24px,
+      24px 24px,
+      16px 16px,
+      16px 16px,
+      16px 16px,
+      16px 16px,
+      16px 16px,
+      16px 16px,
+      16px 16px,
+      16px 16px;
+    background-position:
+      0 0,
+      0 0,
+      18px 18px,
+      34px 18px,
+      18px 34px,
+      34px 34px,
+      50px 18px,
+      calc(100% - 18px) calc(100% - 18px),
+      calc(100% - 34px) calc(100% - 18px),
+      calc(100% - 18px) calc(100% - 34px);
+    background-repeat:
+      repeat,
+      repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat,
+      no-repeat;
     color: #ffffff;
-    font-weight: 800;
-    font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+    font-family: "JetBrains Mono Variable", "JetBrains Mono", monospace;
+    font-weight: 700;
+    font-size: clamp(1.15rem, 2.2vw, 1.45rem);
     letter-spacing: -0.02em;
   }
   .writing-card-img--medium {
